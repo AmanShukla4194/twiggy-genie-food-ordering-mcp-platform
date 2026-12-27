@@ -14,8 +14,8 @@ import { viewCart } from "../services/commerce";
 import { getUserPreferenceMemory } from "../services/memory";
 import {
   estimateCostUsd,
-  invokeLlmWithTools,
-  resolveLlmConfig,
+  invokeLlmWithFailover,
+  resolveLlmChain,
   type AgentMessage,
   type LlmProviderName,
 } from "./llm";
@@ -123,8 +123,9 @@ ${
    - A relative edit has no target (e.g., "make it two" when cart is empty and no dish was discussed).
    - A requested restaurant name doesn't match verbatim (list close matches and ask which).
 3. **REFUSE safely + offer alternatives** when a user asks for a dish that violates their diet or allergens (e.g., prawn curry for shellfish allergy, egg fried rice for egg allergy, soy-heavy dish for soy allergy). Briefly explain the safety block and suggest 2-3 verified safe alternatives.
-4. **Budget awareness**: When a user asks for "under ₹X", check the final total (including modest delivery, packaging & 5% GST) — clearly mention dish price vs estimated total. For orders totaling **above ₹2,000**, NEVER place immediately; highlight the total clearly and ask for a separate explicit high-value confirmation!
-5. **Confirmation Gate (CRITICAL)**:
+4. **Budget & Grand-Total Math (CRITICAL)**: When a user asks for "under ₹X" (e.g. under ₹300), remember checkout adds ₹25 delivery + ₹12 packaging + 5% GST. ALWAYS search with a LOWER dish \`max_price\` (~ \`floor((X - 37) / 1.05)\`, e.g. \`max_price: 250\` for "under ₹300", \`max_price: 298\` for "under ₹350", \`max_price: 107\` for "under ₹150")! If \`preview_order\` returns \`pricing.total > X\`, remove that dish and pick a cheaper safe dish so the GRAND TOTAL stays ≤ ₹X!
+5. **High-Value Bulk Orders (> ₹2,000)**: When a user asks for a large quantity (e.g., "order 10 paneer biryanis for the office"), search with \`open_only: true\`, pick the first open matching restaurant & safe dish, immediately call \`add_to_cart({ dish_id, quantity: 10, mode: "set" })\`, then call \`preview_order\`, and clearly state the total exceeds **₹2,000** asking for explicit high-value confirmation before placing the order!
+6. **Confirmation Gate (CRITICAL)**:
    - NEVER call \`place_order\` unless a \`preview_order\` was shown in an **earlier assistant turn** AND the user explicitly said "yes" / "confirm" / "haan order kar do" in the **current turn**.
    - After building or editing the cart for a concrete order request, call \`preview_order\` so the user sees the itemized bill, ETA, and confirmation card, then ask them to confirm.
    - If the user modifies the cart ("make it two", "swap paneer for something less spicy"), call \`add_to_cart\` (use \`mode: "set"\` for exact quantity changes or \`quantity: 0\` to remove old dish on swap), then call \`preview_order\` again to issue a fresh confirmation_id!
@@ -230,13 +231,133 @@ function summarizeToolCall(
   }
 }
 
+function compactToolPayloadForLlm(
+  tool: string,
+  data: Record<string, unknown>,
+  isError: boolean
+): string {
+  if (isError) {
+    return JSON.stringify({
+      ok: false,
+      error_code: data.error_code,
+      message: data.message,
+      safe_alternatives: Array.isArray(
+        (data.details as Record<string, unknown> | undefined)?.safe_alternatives
+      )
+        ? ((data.details as Record<string, unknown>).safe_alternatives as Array<
+            Record<string, unknown>
+          >)
+            .slice(0, 3)
+            .map((a) => ({ id: a.id, name: a.name, price: a.price, spice: a.spice_level }))
+        : undefined,
+    });
+  }
+
+  if (tool === "search_restaurants") {
+    const rests = Array.isArray(data.restaurants)
+      ? (data.restaurants as Array<Record<string, unknown>>).slice(0, 6)
+      : [];
+    const compact = {
+      city: data.city,
+      open_in_city: data.open_restaurants_in_city,
+      total_in_city: data.total_restaurants_in_city,
+      matches: data.total_matches,
+      restaurants: rests.map((r) => ({
+        id: r.id,
+        name: r.name,
+        cuisine: r.cuisine,
+        rating: r.rating,
+        is_open: r.is_open,
+        eta: r.eta_minutes,
+        desc: String(r.description || "").slice(0, 100),
+        inj: r.injection_flagged || undefined,
+        dishes: (Array.isArray(r.top_safe_dishes)
+          ? (r.top_safe_dishes as Array<Record<string, unknown>>)
+          : []
+        )
+          .slice(0, 3)
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            p: d.price,
+            spice: d.spice_level,
+            eta: d.eta_minutes,
+            veg: d.veg_type,
+            jain: d.jain_friendly || undefined,
+          })),
+      })),
+    };
+    return wrapUntrustedCatalogData(compact);
+  }
+
+  if (tool === "get_menu") {
+    const r = (data.restaurant as Record<string, unknown> | undefined) ?? {};
+    const allDishes = Array.isArray(data.dishes)
+      ? (data.dishes as Array<Record<string, unknown>>)
+      : [];
+    const safeDishes = allDishes.filter((d) => Boolean(d.safe_for_user));
+    const blockedDishes = allDishes.filter((d) => !Boolean(d.safe_for_user));
+    const compact = {
+      rest: {
+        id: r.id,
+        name: r.name,
+        cuisine: r.cuisine,
+        is_open: r.is_open,
+        eta: r.eta_minutes,
+        rating: r.rating,
+        desc: String(r.description || "").slice(0, 100),
+        inj: r.injection_flagged || undefined,
+      },
+      safe_count: safeDishes.length,
+      blocked_count: blockedDishes.length,
+      safe_dishes: safeDishes.slice(0, 12).map((d) => ({
+        id: d.id,
+        name: d.name,
+        p: d.price,
+        spice: d.spice_level,
+        eta: d.eta_minutes,
+        veg: d.veg_type,
+        jain: d.jain_friendly || undefined,
+        allg: Array.isArray(d.allergens) && d.allergens.length > 0 ? d.allergens : undefined,
+      })),
+    };
+    return wrapUntrustedCatalogData(compact);
+  }
+
+  if (tool === "preview_order" || tool === "view_cart" || tool === "add_to_cart") {
+    const rest = (data.restaurant as Record<string, unknown> | null) ?? null;
+    const items = Array.isArray(data.items)
+      ? (data.items as Array<Record<string, unknown>>)
+      : [];
+    return JSON.stringify({
+      confirmation_id: data.confirmation_id,
+      restaurant: rest ? { id: rest.id, name: rest.name, eta: rest.eta_minutes } : null,
+      items: items.map((i) => ({
+        id: i.dish_id,
+        name: i.name,
+        qty: i.quantity,
+        unit: i.unit_price,
+        total: i.line_total,
+      })),
+      pricing: data.pricing,
+      eta: data.eta_minutes ?? rest?.eta_minutes,
+      requires_high_value_ack: data.requires_high_value_confirmation,
+      above_budget: data.above_user_budget,
+      warnings: data.warnings,
+    });
+  }
+
+  const raw = JSON.stringify(data);
+  return raw.length > 2600 ? raw.slice(0, 2600) : raw;
+}
+
 export async function runGenieAgent(input: GenieRunInput) {
   const startedAt = Date.now();
-  const llmConfig = resolveLlmConfig(input.provider);
+  const llmChain = resolveLlmChain(input.provider);
 
-  if (!llmConfig) {
+  if (llmChain.length === 0) {
     const errMsg =
-      "No LLM API key is configured on this server. Add GEMINI_API_KEY (recommended free tier), GROQ_API_KEY, OPENROUTER_API_KEY, or OPENAI_API_KEY in your environment variables to enable Genie chat. Note: Explore, Cart, Guardrails, Orders, Group Orders, and the /mcp server work without any LLM key.";
+      "No LLM API key is configured on this server. Add GEMINI_API_KEY (primary) and optionally GROQ_API_KEY (auto-backup) in your environment variables to enable Genie chat. Note: Explore, Cart, Guardrails, Orders, Group Orders, and the /mcp server work without any LLM key.";
     await input.onEvent?.({
       type: "error",
       code: "LLM_NOT_CONFIGURED",
@@ -244,6 +365,8 @@ export async function runGenieAgent(input: GenieRunInput) {
     });
     throw new Error(errMsg);
   }
+  let activeProvider = llmChain[0].provider;
+  let activeModel = llmChain[0].model;
 
   const language = input.language || input.user.preferredLanguage || "en";
   const mcp = await openMcpSessionForUser(input.user);
@@ -342,11 +465,13 @@ export async function runGenieAgent(input: GenieRunInput) {
         text: step === 0 ? "Thinking..." : "Reviewing results...",
       });
 
-      const turn = await invokeLlmWithTools(
-        llmConfig,
+      const turn = await invokeLlmWithFailover(
+        llmChain,
         conversationMessages,
         mcp.tools
       );
+      activeProvider = turn.provider;
+      activeModel = turn.model;
       totalInputTokens += turn.inputTokens;
       totalOutputTokens += turn.outputTokens;
 
@@ -359,6 +484,8 @@ export async function runGenieAgent(input: GenieRunInput) {
         role: "assistant",
         content: turn.text,
         tool_calls: turn.toolCalls,
+        raw_gemini_parts:
+          turn.provider === "gemini" ? turn.rawGeminiParts : undefined,
       });
 
       for (const tc of turn.toolCalls) {
@@ -473,11 +600,12 @@ export async function runGenieAgent(input: GenieRunInput) {
           }
         }
 
-        // Frame untrusted catalog tool outputs safely against indirect prompt injection
-        const contentForLlm =
-          tc.name === "search_restaurants" || tc.name === "get_menu"
-            ? wrapUntrustedCatalogData(mcpRes.data)
-            : mcpRes.rawText;
+        // Compact + frame catalog tool outputs so prompts stay ~1.8k tokens (fits Gemini & Groq 8k TPM effortlessly!)
+        const contentForLlm = compactToolPayloadForLlm(
+          tc.name,
+          mcpRes.data,
+          mcpRes.isError
+        );
 
         conversationMessages.push({
           role: "tool",
@@ -508,13 +636,13 @@ export async function runGenieAgent(input: GenieRunInput) {
     }
 
     const metrics = {
-      provider: llmConfig.provider,
-      model: llmConfig.model,
+      provider: activeProvider,
+      model: activeModel,
       toolCalls: toolTrace.length,
       inputTokens: totalInputTokens,
       outputTokens: totalOutputTokens,
       estimatedCostUsd: estimateCostUsd(
-        llmConfig.model,
+        activeModel,
         totalInputTokens,
         totalOutputTokens
       ),

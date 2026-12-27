@@ -52,15 +52,14 @@ export function speakText(text: string, lang: "en" | "hinglish") {
     if (!cleaned) return;
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.lang = lang === "hinglish" ? "hi-IN" : "en-IN";
-    utterance.rate = 1.03;
+    utterance.rate = 1.02;
     const voices = window.speechSynthesis.getVoices();
     const preferred =
       voices.find((v) =>
         lang === "hinglish"
           ? v.lang.toLowerCase().includes("hi-in")
           : v.lang.toLowerCase().includes("en-in")
-      ) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+      ) || voices.find((v) => v.lang.toLowerCase().startsWith("en"));
     if (preferred) utterance.voice = preferred;
     window.speechSynthesis.speak(utterance);
   } catch {
@@ -119,7 +118,6 @@ export function VoiceMicButton({
 
     try {
       const rec = new Ctor();
-      // hi-IN excels at Hinglish code-switching; en-IN handles Indian English crisply
       rec.lang = language === "hinglish" ? "hi-IN" : "en-IN";
       rec.continuous = false;
       rec.interimResults = true;
@@ -130,11 +128,8 @@ export function VoiceMicButton({
         let interim = "";
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const piece = ev.results[i][0]?.transcript || "";
-          if (ev.results[i].isFinal) {
-            finalAccum += piece + " ";
-          } else {
-            interim += piece;
-          }
+          if (ev.results[i].isFinal) finalAccum += piece + " ";
+          else interim += piece;
         }
         if (interim && onInterim) onInterim(interim.trim());
         if (finalAccum.trim()) {
@@ -174,24 +169,25 @@ export function VoiceMicButton({
         type="button"
         onClick={toggle}
         disabled={disabled || !supported}
+        aria-label="Voice ordering"
         title={
           !supported
-            ? "Voice input works in Chrome / Edge (Web Speech API)"
+            ? "Voice input works in Chrome / Edge"
             : listening
               ? "Stop recording"
-              : `Speak order (${language === "hinglish" ? "Hinglish / hi-IN" : "Indian English / en-IN"})`
+              : `Speak order (${language === "hinglish" ? "Hinglish / hi-IN" : "English / en-IN"})`
         }
         className={cn(
           "relative flex h-10 w-10 items-center justify-center rounded-xl transition-all",
           listening
-            ? "bg-[#d92d20] text-white shadow-md"
+            ? "bg-[#dc2626] text-white shadow-sm"
             : supported
-              ? "bg-[#f3eee6] text-[#4b4037] hover:bg-[#ffe8de] hover:text-[#d94814]"
-              : "cursor-not-allowed bg-[#f3eee6] text-[#b4a89b]"
+              ? "bg-[#f1f5f9] text-[#334155] hover:bg-[#eff8fe] hover:text-[#15a0e7]"
+              : "cursor-not-allowed bg-[#f1f5f9] text-[#94a3b8]"
         )}
       >
         {listening && (
-          <span className="animate-voice-ring absolute inset-0 rounded-xl bg-[#d92d20]" />
+          <span className="animate-voice-ring absolute inset-0 rounded-xl bg-[#dc2626]" />
         )}
         {listening ? (
           <span className="relative flex items-center gap-[2px]">
@@ -206,7 +202,7 @@ export function VoiceMicButton({
         )}
       </button>
       {errorMsg && (
-        <div className="absolute bottom-12 right-0 z-30 whitespace-nowrap rounded-lg bg-[#1a1512] px-2.5 py-1 text-[11px] font-medium text-white shadow-lg">
+        <div className="absolute bottom-12 right-0 z-30 whitespace-nowrap rounded-lg bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white shadow-lg">
           {errorMsg}
         </div>
       )}

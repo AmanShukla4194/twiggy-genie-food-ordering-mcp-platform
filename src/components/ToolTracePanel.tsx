@@ -28,29 +28,29 @@ export function ToolTracePanel({
   const hasRunning = traces.some((t) => t.status === "running");
 
   return (
-    <div className="mb-2.5 rounded-xl border border-[#e8e0d3] bg-[#faf7f2]/90 text-xs">
+    <div className="mb-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-xs">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[#f3eee6]/70"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[#f1f5f9]"
       >
         <div className="flex flex-wrap items-center gap-1.5">
           {hasRunning ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ff5a1f]" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#15a0e7]" />
           ) : (
-            <Wrench className="h-3.5 w-3.5 text-[#6b5f55]" />
+            <Wrench className="h-3.5 w-3.5 text-[#64748b]" />
           )}
-          <span className="font-semibold text-[#3f352d]">
+          <span className="font-semibold text-[#0f172a]">
             {traces.length} MCP tool call{traces.length === 1 ? "" : "s"}
           </span>
           {hasGuardrail && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#fef0ee] px-1.5 py-0.5 text-[10px] font-bold text-[#b42318]">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#fef2f2] px-1.5 py-0.5 text-[10px] font-bold text-[#b91c1c] ring-1 ring-[#fecaca]">
               <ShieldAlert className="h-2.5 w-2.5" />
               Guardrail active
             </span>
           )}
         </div>
-        <span className="text-[#8a7d72]">
+        <span className="text-[#64748b]">
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5" />
           ) : (
@@ -60,7 +60,7 @@ export function ToolTracePanel({
       </button>
 
       {expanded && (
-        <div className="divide-y divide-[#ece4d8] border-t border-[#e8e0d3]">
+        <div className="divide-y divide-[#e2e8f0] border-t border-[#e2e8f0]">
           {traces.map((t) => {
             const isOpen = openId === t.id;
             return (
@@ -72,25 +72,25 @@ export function ToolTracePanel({
                 >
                   <div className="flex min-w-0 items-start gap-2">
                     {t.status === "running" ? (
-                      <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#ff5a1f]" />
+                      <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#15a0e7]" />
                     ) : t.status === "blocked" || t.status === "error" ? (
-                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#d92d20]" />
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#dc2626]" />
                     ) : (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0f8a5f]" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#059669]" />
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono-code font-semibold text-[#1a1512]">
+                        <span className="font-mono-code font-semibold text-[#0f172a]">
                           {t.tool}
                         </span>
                         {t.guardrail_triggered && (
-                          <span className="rounded bg-[#fef0ee] px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#b42318]">
+                          <span className="rounded bg-[#fef2f2] px-1.5 py-0.5 font-mono-code text-[9px] font-bold text-[#b91c1c]">
                             {t.guardrail_triggered}
                           </span>
                         )}
                       </div>
                       {t.summary && (
-                        <p className="mt-0.5 truncate text-[11px] text-[#6b5f55]">
+                        <p className="mt-0.5 truncate text-[11px] text-[#475569]">
                           {t.summary}
                         </p>
                       )}
@@ -99,7 +99,7 @@ export function ToolTracePanel({
                   <span
                     className={cn(
                       "shrink-0 font-mono-code text-[10px]",
-                      t.duration_ms ? "text-[#8a7d72]" : "text-transparent"
+                      t.duration_ms ? "text-[#64748b]" : "text-transparent"
                     )}
                   >
                     {t.duration_ms ? `${t.duration_ms}ms` : "0ms"}
@@ -109,19 +109,19 @@ export function ToolTracePanel({
                 {isOpen && (
                   <div className="mt-2 space-y-1.5 pl-5">
                     <div>
-                      <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#8a7d72]">
+                      <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748b]">
                         Input
                       </div>
-                      <pre className="font-mono-code max-h-36 overflow-auto rounded-lg bg-[#1a1512] p-2 text-[10px] text-[#f5efe6]">
+                      <pre className="font-mono-code max-h-36 overflow-auto rounded-lg bg-[#0f172a] p-2.5 text-[10px] text-[#e2e8f0]">
                         {JSON.stringify(t.args, null, 2)}
                       </pre>
                     </div>
                     {t.result !== undefined && (
                       <div>
-                        <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#8a7d72]">
+                        <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748b]">
                           Output
                         </div>
-                        <pre className="font-mono-code max-h-48 overflow-auto rounded-lg bg-[#1a1512] p-2 text-[10px] text-[#d5f5e6]">
+                        <pre className="font-mono-code max-h-48 overflow-auto rounded-lg bg-[#0f172a] p-2.5 text-[10px] text-[#7dd3fc]">
                           {JSON.stringify(t.result, null, 2).slice(0, 2600)}
                         </pre>
                       </div>

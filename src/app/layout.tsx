@@ -1,10 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Order Food via AI & MCP",
+  title: "Twiggy Genie — Food Ordering & MCP Platform",
   description:
-    "Order safe, personalized Indian food across 6 cities with Twiggy Genie's streaming AI agent, code-enforced allergen & budget guardrails, and remote MCP server.",
+    "Order safe, personalized food across 6 Indian cities with Genie's tool-calling AI assistant, code-enforced dietary & allergen guardrails, and remote MCP server.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0f172a",
 };
 
 export default function RootLayout({
@@ -22,11 +29,11 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Gabarito:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="twiggy-canvas-bg min-h-screen text-[#1a1512]">
+      <body className="tg-canvas min-h-[100dvh] text-[#0f172a]">
         {children}
       </body>
     </html>

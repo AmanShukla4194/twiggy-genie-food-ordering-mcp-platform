@@ -47,8 +47,9 @@ export function OrderTrackerCard({
       return;
     }
 
-    // G3: Live Server-Sent Events stream right into the chat/card!
-    const es = new EventSource(`/api/orders/${encodeURIComponent(order.id)}/stream`);
+    const es = new EventSource(
+      `/api/orders/${encodeURIComponent(order.id)}/stream`
+    );
     es.onopen = () => setLiveConnected(true);
     es.addEventListener("order", (event) => {
       try {
@@ -63,9 +64,7 @@ export function OrderTrackerCard({
         // Ignore malformed event
       }
     });
-    es.onerror = () => {
-      setLiveConnected(false);
-    };
+    es.onerror = () => setLiveConnected(false);
 
     return () => {
       es.close();
@@ -76,10 +75,13 @@ export function OrderTrackerCard({
   const handleAdvance = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/advance`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(order.id)}/advance`,
+        {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      );
       if (res.ok) {
         const updated = (await res.json()) as OrderDTO;
         setOrder(updated);
@@ -93,14 +95,17 @@ export function OrderTrackerCard({
   const handleCancel = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ reason: "Cancelled by user from tracker" }),
-      });
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(order.id)}/cancel`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ reason: "Cancelled by user" }),
+        }
+      );
       if (res.ok) {
         const updated = (await res.json()) as OrderDTO;
         setOrder(updated);
@@ -118,36 +123,36 @@ export function OrderTrackerCard({
   const isDelivered = order.status === "DELIVERED";
 
   return (
-    <div className="animate-slide-up mt-3 overflow-hidden rounded-2xl border border-[#e8e0d3] bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe8dd] bg-[#faf7f2] px-4 py-3">
+    <div className="animate-slide-up mt-3 overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono-code text-xs font-bold text-[#1a1512]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono-code text-xs font-bold text-[#0f172a]">
               {order.id}
             </span>
             <StatusPill status={order.status} />
             {liveConnected && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f6f0] px-2 py-0.5 text-[10px] font-bold text-[#0f8a5f]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-bold text-[#047857] ring-1 ring-[#a7f3d0]">
                 <Radio className="h-2.5 w-2.5 animate-pulse" />
-                LIVE SSE
+                LIVE
               </span>
             )}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#6b5f55]">
+          <div className="mt-0.5 text-[11px] text-[#64748b]">
             {order.restaurant_name} • {formatINR(order.pricing.total)}
           </div>
         </div>
         {!isCancelled && !isDelivered && (
-          <div className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1a1512] ring-1 ring-[#e8e0d3]">
-            <Clock className="h-3 w-3 text-[#ff5a1f]" />
+          <div className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0f172a] ring-1 ring-[#e2e8f0]">
+            <Clock className="h-3 w-3 text-[#15a0e7]" />
             {order.eta_remaining_minutes} min left
           </div>
         )}
       </div>
 
-      <div className="px-4 py-3.5">
+      <div className="px-4 py-4">
         {isCancelled ? (
-          <div className="flex items-center gap-2 rounded-xl bg-[#fef0ee] p-3 text-xs font-medium text-[#b42318]">
+          <div className="flex items-center gap-2 rounded-xl bg-[#fef2f2] p-3 text-xs font-medium text-[#b91c1c] ring-1 ring-[#fecaca]">
             <XCircle className="h-4 w-4 shrink-0" />
             <span>
               Order cancelled — {order.cancellation_reason || "refund initiated"}.
@@ -155,9 +160,9 @@ export function OrderTrackerCard({
           </div>
         ) : (
           <div className="relative flex items-start justify-between">
-            <div className="absolute left-4 right-4 top-3.5 h-[2px] bg-[#ede5d9]" />
+            <div className="absolute left-4 right-4 top-3.5 h-[2px] bg-[#e2e8f0]" />
             <div
-              className="absolute left-4 top-3.5 h-[2px] bg-[#0f8a5f] transition-all duration-500"
+              className="absolute left-4 top-3.5 h-[2px] bg-[#15a0e7] transition-all duration-500"
               style={{
                 width: `calc(${Math.max(0, currentIdx) / (STAGE_META.length - 1)} * (100% - 2rem))`,
               }}
@@ -175,9 +180,9 @@ export function OrderTrackerCard({
                     className={cn(
                       "flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all duration-300",
                       done
-                        ? "border-[#0f8a5f] bg-[#0f8a5f] text-white"
-                        : "border-[#dfd6c8] bg-white text-[#b0a396]",
-                      active && !isDelivered && "ring-4 ring-[#0f8a5f]/20"
+                        ? "border-[#15a0e7] bg-[#15a0e7] text-white"
+                        : "border-[#cbd5e1] bg-white text-[#94a3b8]",
+                      active && !isDelivered && "ring-4 ring-[#15a0e7]/20"
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -185,7 +190,7 @@ export function OrderTrackerCard({
                   <span
                     className={cn(
                       "text-[10px] font-semibold",
-                      done ? "text-[#1a1512]" : "text-[#9c9084]"
+                      done ? "text-[#0f172a]" : "text-[#94a3b8]"
                     )}
                   >
                     {stage.label}
@@ -196,32 +201,30 @@ export function OrderTrackerCard({
           </div>
         )}
 
-        {/* Latest event */}
         {order.events.length > 0 && (
-          <div className="mt-3 rounded-xl bg-[#faf7f2] px-3 py-2 text-[11px] text-[#5f5349]">
-            <span className="font-semibold text-[#1a1512]">Latest: </span>
+          <div className="mt-3.5 rounded-xl bg-[#f8fafc] px-3 py-2 text-[11px] text-[#475569] ring-1 ring-[#e2e8f0]">
+            <span className="font-semibold text-[#0f172a]">Latest: </span>
             {order.events[order.events.length - 1].note}
           </div>
         )}
 
-        {/* Demo & cancel controls */}
         {!isCancelled && !isDelivered && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={handleAdvance}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1512] px-3 py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-[#332a24] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f172a] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e293b] disabled:opacity-50"
             >
               <FastForward className="h-3 w-3" />
-              Next Stage (Demo)
+              Advance Status
             </button>
             {order.can_cancel && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleCancel}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5c7c2] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#b42318] hover:bg-[#fef0ee] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#fecaca] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
               >
                 Cancel Order
               </button>

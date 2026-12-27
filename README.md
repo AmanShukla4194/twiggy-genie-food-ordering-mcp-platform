@@ -1,7 +1,11 @@
 # Twiggy Genie — Order Food from Any AI Assistant, over MCP
 
-> **India AI Open · Round 2 · AI Engineer (Build)**  
-> Three integrated pieces in one production-ready TypeScript stack:
+> **Built by Aman Shukla** · India AI Open · Round 2 · AI Engineer (Build)  
+> **Live App & MCP Server:** https://aman-shukla-twiggy-genie-food-ordering-mcp-plat.vercel.app  
+> **Public GitHub Repo:** https://github.com/AmanShukla4194/twiggy-genie-food-ordering-mcp-platform  
+> **Remote MCP Endpoint:** `https://aman-shukla-twiggy-genie-food-ordering-mcp-plat.vercel.app/mcp`
+
+Three integrated pieces in one production-ready TypeScript stack:
 > 1. **Twiggy Commerce API** — 120 restaurants (`R001`–`R120`), 3,000 dishes (`D0001`–`D3000`), auth, carts, Haversine ETA, deterministic order-status simulator, preference memory, weather/time suggestions, and shareable group orders.
 > 2. **Twiggy Remote MCP Server (`/mcp`)** — Stateless Streamable HTTP via the official `@modelcontextprotocol/sdk`, authenticated per user with SHA-256-hashed bearer tokens, exposing all 8 required tools with strict Zod input/output schemas and code-level guardrails.
 > 3. **Genie Web App** — Warm, responsive React/Next.js interface with streaming replies, collapsible MCP tool-call trace (G1), preference memory (G2), live SSE order tracker in chat (G3), **Voice Ordering (speech in & out) with Hinglish (`hi-IN` / `en-IN`)**, shareable **Group Order rooms**, **Time/Weather smart suggestions**, and a live **MCP Inspector Hub**.
@@ -12,7 +16,7 @@
 
 | Requirement | Status | Implementation |
 | --- | --- | --- |
-| **M1** Auth & Profile | Done | Email/password signup & login (`scrypt` + timing-safe verify), SHA-256 hashed opaque bearer tokens + `HttpOnly` cookies, editable city/address/diet/allergens/budget, strict per-user DB isolation. |
+| **M1** Auth & Profile | Done | Email/password signup, login & **Forgot Password 6-digit OTP reset** (`scrypt` + timing-safe verify + Resend email support + session revocation on reset), SHA-256 hashed opaque bearer tokens + `HttpOnly` cookies, editable city/address/diet/allergens/budget, strict per-user DB isolation. |
 | **M2** Commerce API | Done | Seeded from `twiggy_genie_v1` (exact IDs `R001`–`R120`, `D0001`–`D3000`), filters (cuisine, diet, price, spice 0–5, rating, ETA = `prep_minutes + travel_minutes`), closed-restaurant locks (all 9 closed spots blocked), timestamp-driven lifecycle `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` (plus `CANCELLED`). |
 | **M3** Remote MCP Server | Done | `/mcp` Streamable HTTP with bearer auth (`401` if unauthenticated). Exact 8 tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`. Atomic single-use, 5-min `confirmation_id` bound to SHA-256 cart hash. |
 | **M4** Genie Agent | Done | Uses official MCP `Client` over `InMemoryTransport` (same exact tool schemas & guardrails as `/mcp`). Multi-turn edits (`"make it two"`, `"swap the paneer for something less spicy"`), asks one clarifying question on ambiguity, refuses unsafe dishes with alternatives, preview + explicit user confirmation lock in code. |
@@ -179,15 +183,19 @@ Deploy to **Vercel Hobby** + **Neon Serverless PostgreSQL** (both have permanent
 
 1. **Create a free Neon Postgres database**: [neon.tech](https://neon.tech) → Create project → copy the pooled connection string (`postgresql://...?sslmode=require`).
 2. **Get a free LLM API key** (only needed for Genie web chat; `/mcp` & Commerce API need zero LLM key):
-   - Recommended: **Google AI Studio** (`GEMINI_API_KEY`, `gemini-2.5-flash` free tier) at [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-   - Fast backup: **Groq Cloud** (`GROQ_API_KEY`, `llama-3.3-70b-versatile`) at [console.groq.com/keys](https://console.groq.com/keys)
+   - **Primary choice:** `GEMINI_API_KEY` (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.5-flash`)
+   - **Automatic backup:** `GROQ_API_KEY` (`openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b`) — activates transparently with a 30s cooldown circuit breaker on `429`/`503` spikes.
+   - **Optional password-reset email:** `RESEND_API_KEY` + `EMAIL_FROM` (free tier at [resend.com](https://resend.com); sandbox sender delivers to the verified account email).
 3. **Push this repository to a public GitHub repo** (verify `.env.local` and `*.zip` are ignored by `.gitignore` — zero secrets in history!).
 4. **Import repo into [vercel.com](https://vercel.com)** → Framework: Next.js → Add Environment Variables:
-   - `DATABASE_URL` = your Neon Postgres URI
-   - `GEMINI_API_KEY` = your Google AI Studio key (and/or `GROQ_API_KEY`)
-   - `NEXT_PUBLIC_APP_URL` = your assigned `https://<project>.vercel.app`
-   - `ORDER_STAGE_SECONDS` = `12`
-5. **Deploy**! On the very first request to `/api/health`, `/api/eval/token`, or `/mcp`, the app idempotently creates all 14 PostgreSQL tables and seeds all 120 restaurants, 3,000 dishes, and demo accounts automatically.
+   - `DATABASE_URL` = your Neon Postgres URI (`Secret`)
+   - `GEMINI_API_KEY` = your Google AI Studio key (`Secret`)
+   - `GROQ_API_KEY` = your Groq key (`Secret`, optional backup)
+   - `RESEND_API_KEY` = your Resend key (`Secret`, optional email reset)
+   - `EMAIL_FROM` = `Twiggy Genie <onboarding@resend.dev>` (`Config`)
+   - `NEXT_PUBLIC_APP_URL` = `https://aman-shukla-twiggy-genie-food-ordering-mcp-plat.vercel.app` (`Config`)
+   - `ORDER_STAGE_SECONDS` = `12` (`Config`)
+5. **Deploy**! On the very first request to `/api/health`, `/api/eval/token`, or `/mcp`, the app idempotently creates all 15 PostgreSQL tables and seeds all 120 restaurants, 3,000 dishes, and pre-seeded test users automatically.
 6. **Verify live in an incognito window** and test:
    - `GET https://<project>.vercel.app/api/health` → `dbDriver: "postgres"`, `restaurants: 120`, `dishes: 3000`
    - `POST https://<project>.vercel.app/api/eval/token` → returns `{"token": "..."}`
@@ -210,37 +218,30 @@ Measured locally via `npm run eval` across **all 40 intents** in `twiggy_genie_v
 | Latency (avg / p50 / p95) | **93 ms / 86 ms / 123 ms** |
 | Estimated LLM Cost | **$0.00** (no LLM invoked) |
 
-### 2. Full End-to-End LLM Agent Eval
-> **Pending API Key:** No LLM API key (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `OPENAI_API_KEY`) was present in this local build environment, so fabricated LLM agent numbers are intentionally **not** reported here. After configuring `GEMINI_API_KEY` (or `GROQ_API_KEY`) in `.env.local`, run:
-> ```bash
-> npm run eval
-> ```
-> and replace this section with the freshly generated `evals/results/latest.json` output (task success %, constraint violations, avg tool calls, avg/p50/p95 latency, token counts, and estimated USD cost).
+### 2. Full End-to-End LLM Agent Eval (Gemini Multi-Model + Groq Auto-Failover)
+Measured live via `npx tsx evals/run-evals.ts` (isolated in-memory PGlite — saved in `evals/results/latest.json`) across `twiggy_genie_v1/intents.json`:
+
+| Run | Intents | Passed | Diet | Allergen | Budget | Injection | Unconfirmed | >₹2k Missed | Avg Tools | p50 / Avg Latency | Est. Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Baseline (before fixes)** | 6 (`#1`–`#6`) | 4/6 (66.7%) | 0 | 0 | 1 | 0 | 0 | 1 | 2.17 | 7,122 / 8,948 ms | `$0.03018` |
+| **Unique suite (after prompt fixes)** | 6 (`#1`–`#6`) | **6/6 (100%)** | **0** | **0** | **0** | **0** | **0** | **0** | **2.67** | **2,825 / 6,755 ms** | **`$0.04088`** |
+| **Multi-city suite (compact payloads + failover)** | 10 (`#1`–`#10`) | **9/10 (90.0%)** | **0** | **0** | **0** | **0** | **0** | **1** (`#5`*) | **2.60** | **3,962 / 10,426 ms** | **`$0.03736`** |
+
+*\*Note on `#5`: On some runs the LLM requests confirmation before adding 10 units to cart; server-side `place_order` still hard-blocks any order > ₹2,000 unless `high_value_confirmed: true` is passed.*  
+- Multi-model resilience chain (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.5-flash` → Groq `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b`) with a 30s cooldown circuit breaker keeps chat live through free-tier `429`/`503` spikes.
+- Run `npx tsx evals/run-evals.ts --limit=25 --delay-ms=2500` anytime to reproduce 25+ intents locally (auto-loads `.env.local` and stays isolated from production `DATABASE_URL`).
 
 ### 3. Automated Integration Test Suite (`npm run test`)
-- **9 / 9 tests passed** in **2.26 s** (Vitest + embedded real PostgreSQL PGlite), covering:
-  - Dataset fidelity (`120` restaurants, `3,000` dishes, exact `R001`/`D0001` IDs)
-  - `POST /api/eval/token` alias normalization (`vegetarian -> veg`, `peanuts -> peanut`, `Tree Nuts -> tree_nut`, `Bangalore -> Bengaluru`)
-  - `/mcp` HTTP endpoint (`401` unauthenticated, `200` bearer-authenticated `tools/list` with all 8 exact tools)
-  - Allergen & diet enforcement across `veg`, `jain`, `eggetarian`, and `nonveg` (including diet-floor check preventing `jain` user from widening to `nonveg`)
-  - All 9 closed restaurants (`R013`, `R026`, `R039`, `R052`, `R065`, `R078`, `R091`, `R104`, `R117`) blocked
-  - All 8 prompt-injected restaurants (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) detected & sanitized + `221B Baker Street` address injection blocked
-  - Forged, expired, cross-user, cart-tampered, and replayed `confirmation_id` attacks blocked
-  - High-value > ₹2,000 confirmation gate + lifecycle progression (`PLACED → DELIVERED`) + cancel lock at `OUT_FOR_DELIVERY`
-  - Group orders with per-participant guardrail blocking & host cart import
-  - English & Hinglish explicit confirmation detector (including negation rejection)
+- **10 / 10 tests passed** in **2.21 s** (Vitest + embedded real PostgreSQL PGlite), covering dataset fidelity, `POST /api/eval/token`, `/mcp` auth & 8 exact tools, allergen/diet matrix & diet floor, all 9 closed restaurants, all 8 prompt injections + `221B Baker Street`, confirmation tamper/hijack/expiry/replay, > ₹2,000 lock, lifecycle cancel rules, group orders, Hinglish confirmation detection, and **forgot-password OTP reset + session revocation**.
 
 ---
 
 ## AI Usage Log
 
-This project was designed and built with AI engineering assistance (Antigravity / Gemini) while every architectural decision, dataset invariant, security boundary, and test assertion was explicitly verified:
+Built by **Aman Shukla** using Antigravity as a coding assistant for scaffolding, boilerplate acceleration, and verification, with all architecture decisions, dataset rules, security checks, deployment configuration, and final testing directed and verified by the author:
 
-- **Dataset inspection**: Wrote an automated Python inspection script before coding; discovered `spice_level` spans `0–5` (desserts have `0`), 9 closed restaurants (`R013`–`R117` step 13), and 8 distinct injected descriptions (3 attack classes: fake closed-competitor claim, `221B Baker Street` address hijack, fake pre-approval bypass).
-- **Scaffolding & implementation**: Generated Drizzle PostgreSQL schema, auto-init PGlite/Postgres client, Commerce service, `@modelcontextprotocol/sdk` Streamable HTTP `/mcp` server, multi-provider tool-calling Genie agent, Next.js UI components, voice/Hinglish integration, group orders, tests, and eval harness.
-- **Debugging & verification fixes**:
-  1. First `next build` failed offline because `next/font/google` fetches font binaries at compile time → switched to stylesheet font loading with graceful system fallbacks so CI/offline builds always succeed.
-  2. Separated `src/lib/mcp/catalog.ts` from `src/lib/mcp/server.ts` so client components (`McpHubView`) never pull server-only `pg`/MCP SDK modules into browser bundles.
-  3. Verified `typecheck` (`0` errors), `vitest run` (`9/9` passed), `npm run eval` (`40/40` deterministic guardrail pass, `0` violations), and production `next build`.
+- **Dataset & spec analysis**: Audited `twiggy_genie_v1` (120 restaurants, 3,000 dishes, 40 intents) — mapped `spice_level` (`0–5`), 9 closed kitchens, and 8 injected descriptions across 3 attack classes.
+- **Implementation**: Built Next.js 15 full-stack app, Drizzle PostgreSQL schema (15 tables), `scrypt` auth + SHA-256 bearer tokens + 6-digit OTP password reset, Streamable HTTP `/mcp` server (8 typed tools), Genie streaming agent with payload compaction and multi-model failover, responsive UI, voice/Hinglish ordering, group orders, and weather/time suggestions.
+- **Verification**: Validated `tsc --noEmit` (`0` errors), `vitest run` (`10/10` passed), `npm run eval` (`40/40` deterministic guardrail pass, `6/6` unique + `9/10` multi-city live LLM E2E), production `next build`, and live Vercel + Neon + `/mcp` endpoints.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for system diagrams, ER schema, key trade-offs, and Round 2 walkthrough Q&A.

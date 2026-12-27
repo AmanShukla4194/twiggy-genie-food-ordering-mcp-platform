@@ -468,4 +468,72 @@ describe("Twiggy Genie — Full Platform & Hidden-Trap Verification", () => {
     expect(isExplicitHighValueConfirmation("yes, I confirm ₹2,700")).toBe(true);
     expect(isExplicitHighValueConfirmation("yes")).toBe(false);
   });
+
+  it("supports forgot-password OTP reset and revokes old sessions", async () => {
+    const { hashToken } = await import("@/lib/auth");
+    const { POST: resetPost } = await import("@/app/api/auth/reset-password/route");
+    const { POST: loginPost } = await import("@/app/api/auth/login/route");
+    const { createUserAccount, issueToken } = await import("@/lib/auth");
+
+    const user = await createUserAccount({
+      name: "Reset Tester",
+      email: "reset-test@twiggy.local",
+      password: "OldPassword1!",
+      city: "Delhi",
+      diet: "veg",
+    });
+    const oldSession = await issueToken(user.id, "old-session");
+
+    const db = await getDb();
+    const code = "482917";
+    await db.insert(schema.passwordResetTokens).values({
+      id: "rst_test_01",
+      userId: user.id,
+      email: user.email,
+      codeHash: hashToken(`reset:${user.email}:${code}`),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
+    // Wrong code fails
+    const bad = await resetPost(
+      new Request("http://localhost:3000/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: user.email,
+          code: "000000",
+          newPassword: "NewPassword2!",
+        }),
+      })
+    );
+    expect(bad.status).toBe(400);
+
+    // Correct code resets password and revokes prior bearer tokens
+    const ok = await resetPost(
+      new Request("http://localhost:3000/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: user.email,
+          code,
+          newPassword: "NewPassword2!",
+        }),
+      })
+    );
+    expect(ok.status).toBe(200);
+    expect(await resolveUserByToken(oldSession.token)).toBeNull();
+
+    // New password logs in cleanly
+    const loginRes = await loginPost(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: user.email,
+          password: "NewPassword2!",
+        }),
+      })
+    );
+    expect(loginRes.status).toBe(200);
+  });
 });

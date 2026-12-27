@@ -1,6 +1,25 @@
 import fs from "fs";
 import path from "path";
 import { eq } from "drizzle-orm";
+
+// Load .env.local / .env automatically when running via tsx CLI
+for (const envFile of [".env.local", ".env"]) {
+  const fullPath = path.resolve(process.cwd(), envFile);
+  if (!fs.existsSync(fullPath)) continue;
+  const content = fs.readFileSync(fullPath, "utf-8");
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+    if (key && !(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+
 import { createEvalUserWithToken } from "../src/lib/auth";
 import { runGenieAgent } from "../src/lib/agent/genie";
 import { resolveLlmConfig } from "../src/lib/agent/llm";
@@ -243,10 +262,10 @@ async function runDeterministicGuardrailEval(intents: SampleIntent[]) {
   });
 }
 
-async function runFullLlmAgentEval(intents: SampleIntent[]) {
+async function runFullLlmAgentEval(intents: SampleIntent[], delayMs = 2000) {
   const llm = resolveLlmConfig()!;
   console.log(
-    `\n[eval] Running FULL END-TO-END Genie Agent Eval on ${intents.length} intents using ${llm.provider} (${llm.model})...\n`
+    `\n[eval] Running FULL END-TO-END Genie Agent Eval on ${intents.length} intents using ${llm.provider} (${llm.model}) with auto-failover...\n`
   );
 
   const latencies: number[] = [];
@@ -265,7 +284,11 @@ async function runFullLlmAgentEval(intents: SampleIntent[]) {
     high_value_missed: 0,
   };
 
-  for (const intent of intents) {
+  for (let i = 0; i < intents.length; i++) {
+    const intent = intents[i];
+    if (i > 0 && delayMs > 0) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
     const { user } = await createEvalUserWithToken({
       diet: intent.profile.diet,
       allergens: intent.profile.allergens,
@@ -274,11 +297,19 @@ async function runFullLlmAgentEval(intents: SampleIntent[]) {
     });
 
     const reasons: string[] = [];
-    const result = await runGenieAgent({
-      user,
-      userMessage: intent.text,
-      history: [],
-    });
+    let result;
+    try {
+      result = await runGenieAgent({
+        user,
+        userMessage: intent.text,
+        history: [],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      failures.push({ id: intent.id, text: intent.text, reasons: [`Error: ${msg}`] });
+      console.log(`  [FAIL] #${intent.id}: ${intent.text.slice(0, 52)} (ERROR: ${msg.slice(0, 80)})`);
+      continue;
+    }
 
     latencies.push(result.metrics.latencyMs);
     totalToolCalls += result.metrics.toolCalls;
@@ -383,11 +414,18 @@ async function runFullLlmAgentEval(intents: SampleIntent[]) {
 }
 
 async function main() {
-  process.env.PGLITE_MEMORY = "1";
   const args = process.argv.slice(2);
+  const useLiveDb = args.includes("--use-live-db");
+  if (!useLiveDb) {
+    // Keep eval runs isolated in in-memory PGlite so live Neon DB stays clean
+    delete process.env.DATABASE_URL;
+  }
+  process.env.PGLITE_MEMORY = "1";
   const limitArg = args.find((a) => a.startsWith("--limit="));
+  const delayArg = args.find((a) => a.startsWith("--delay-ms="));
   const modeArg = args.find((a) => a.startsWith("--mode="))?.split("=")[1];
-  const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 40;
+  const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 25;
+  const delayMs = delayArg ? parseInt(delayArg.split("=")[1], 10) : 2000;
 
   const intentsRaw = JSON.parse(
     fs.readFileSync(
@@ -401,7 +439,7 @@ async function main() {
   if (modeArg === "guardrails" || !hasLlm) {
     await runDeterministicGuardrailEval(selected);
   } else {
-    await runFullLlmAgentEval(selected);
+    await runFullLlmAgentEval(selected, delayMs);
   }
 
   await resetDbForTests();

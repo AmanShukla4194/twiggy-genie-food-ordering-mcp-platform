@@ -75,31 +75,33 @@ function renderFormattedText(text: string) {
     const isBullet = trimmed.startsWith("- ") || trimmed.startsWith("* ");
     const content = isBullet ? trimmed.slice(2) : line;
 
-    const segments = content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((seg, idx) => {
-      if (seg.startsWith("**") && seg.endsWith("**")) {
-        return (
-          <strong key={idx} className="font-bold text-[#1a1512]">
-            {seg.slice(2, -2)}
-          </strong>
-        );
-      }
-      if (seg.startsWith("`") && seg.endsWith("`")) {
-        return (
-          <code
-            key={idx}
-            className="font-mono-code rounded bg-[#f3eee6] px-1 py-0.5 text-[11px] text-[#c23b0d]"
-          >
-            {seg.slice(1, -1)}
-          </code>
-        );
-      }
-      return <span key={idx}>{seg}</span>;
-    });
+    const segments = content
+      .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+      .map((seg, idx) => {
+        if (seg.startsWith("**") && seg.endsWith("**")) {
+          return (
+            <strong key={idx} className="font-bold text-[#0f172a]">
+              {seg.slice(2, -2)}
+            </strong>
+          );
+        }
+        if (seg.startsWith("`") && seg.endsWith("`")) {
+          return (
+            <code
+              key={idx}
+              className="font-mono-code rounded bg-[#f1f5f9] px-1 py-0.5 text-[11px] text-[#0b6fa6]"
+            >
+              {seg.slice(1, -1)}
+            </code>
+          );
+        }
+        return <span key={idx}>{seg}</span>;
+      });
 
     if (isBullet) {
       return (
         <div key={i} className="flex items-start gap-2 pl-1">
-          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a1f]" />
+          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#15a0e7]" />
           <span>{segments}</span>
         </div>
       );
@@ -134,7 +136,6 @@ export function TwiggyApp() {
   const [suggestions, setSuggestions] = useState<SmartSuggestionsDTO | null>(null);
   const [busyCart, setBusyCart] = useState(false);
 
-  // Chat state
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -143,7 +144,6 @@ export function TwiggyApp() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [sending, setSending] = useState(false);
 
-  // Group order share dialog
   const [groupLinkModal, setGroupLinkModal] = useState<{
     code: string;
     url: string;
@@ -162,23 +162,20 @@ export function TwiggyApp() {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [token]);
 
-  const loadUserData = useCallback(
-    async (tok?: string | null) => {
-      const headers: HeadersInit = tok ? { Authorization: `Bearer ${tok}` } : {};
-      const [cartRes, ordersRes, memRes] = await Promise.all([
-        fetch("/api/cart", { headers }),
-        fetch("/api/orders", { headers }),
-        fetch("/api/memory", { headers }),
-      ]);
-      if (cartRes.ok) setCart(await cartRes.json());
-      if (ordersRes.ok) {
-        const j = await ordersRes.json();
-        setOrders(j.orders || []);
-      }
-      if (memRes.ok) setMemory(await memRes.json());
-    },
-    []
-  );
+  const loadUserData = useCallback(async (tok?: string | null) => {
+    const headers: HeadersInit = tok ? { Authorization: `Bearer ${tok}` } : {};
+    const [cartRes, ordersRes, memRes] = await Promise.all([
+      fetch("/api/cart", { headers }),
+      fetch("/api/orders", { headers }),
+      fetch("/api/memory", { headers }),
+    ]);
+    if (cartRes.ok) setCart(await cartRes.json());
+    if (ordersRes.ok) {
+      const j = await ordersRes.json();
+      setOrders(j.orders || []);
+    }
+    if (memRes.ok) setMemory(await memRes.json());
+  }, []);
 
   const loadSuggestions = useCallback(
     async (city: string, tok?: string | null) => {
@@ -192,7 +189,6 @@ export function TwiggyApp() {
     []
   );
 
-  // Bootstrap session + health
   useEffect(() => {
     (async () => {
       try {
@@ -249,7 +245,7 @@ export function TwiggyApp() {
     setMessages([]);
     setConversationId(undefined);
     await Promise.all([loadUserData(tok), loadSuggestions(u.city, tok)]);
-    showToast("ok", `Signed in as ${u.name} (${u.diet.toUpperCase()} guardrails active)`);
+    showToast("ok", `Welcome, ${u.name.split(" ")[0]} (${u.diet.toUpperCase()} active)`);
   };
 
   const handleLogout = async () => {
@@ -269,17 +265,14 @@ export function TwiggyApp() {
     if (user) {
       const res = await fetch("/api/profile", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders(),
-        },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ city: newCity }),
       });
       if (res.ok) {
         const j = await res.json();
         setUser(j.profile);
         await loadSuggestions(newCity, token);
-        showToast("ok", `Switched delivery city to ${newCity}`);
+        showToast("ok", `Switched city to ${newCity}`);
       }
     } else {
       await loadSuggestions(newCity, null);
@@ -379,12 +372,12 @@ export function TwiggyApp() {
           id: `prev_${Date.now()}`,
           role: "assistant",
           content: json.requires_high_value_confirmation
-            ? `Here is your order preview! Total is **${formatINR(
+            ? `Order preview ready! Total is **${formatINR(
                 json.pricing.total
-              )}**, which exceeds ₹2,000. Please tick the high-value confirmation box and click **Confirm** (or reply with explicit approval).`
-            : `Here is your order preview from **${json.restaurant?.name}** — grand total **${formatINR(
+              )}**, which exceeds ₹2,000. Check the confirmation box below before placing.`
+            : `Order preview from **${json.restaurant?.name}** — total **${formatINR(
                 json.pricing.total
-              )}**, ETA **${json.eta_minutes} min**. Confirm below to place it!`,
+              )}**, ETA **${json.eta_minutes} min**. Confirm below to place your order.`,
           toolTrace: [
             {
               id: `tr_prev_${Date.now()}`,
@@ -436,12 +429,15 @@ export function TwiggyApp() {
         {
           id: `ord_${Date.now()}`,
           role: "assistant",
-          content: `Order **${placedOrder.id}** placed successfully! Live tracking updates are streaming right below.`,
+          content: `Order **${placedOrder.id}** placed! Live status updates are streaming right below.`,
           toolTrace: [
             {
               id: `tr_place_${Date.now()}`,
               tool: "place_order",
-              args: { confirmation_id: confirmationId, high_value_confirmed: highValueConfirmed },
+              args: {
+                confirmation_id: confirmationId,
+                high_value_confirmed: highValueConfirmed,
+              },
               status: "ok",
               summary: `Order ${placedOrder.id} (${placedOrder.status})`,
               result: placedOrder,
@@ -469,7 +465,7 @@ export function TwiggyApp() {
     }
     const restId = cart?.restaurant?.id;
     if (!restId) {
-      showToast("error", "Add at least one item from a restaurant first.");
+      showToast("error", "Add at least one item first to start a group order.");
       return;
     }
     setBusyCart(true);
@@ -479,7 +475,7 @@ export function TwiggyApp() {
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           restaurant_id: restId,
-          title: `${user.name.split(" ")[0]}'s Squad Order`,
+          title: `${user.name.split(" ")[0]}'s Group Order`,
         }),
       });
       const json = await res.json();
@@ -536,9 +532,7 @@ export function TwiggyApp() {
         }),
       });
 
-      if (!res.body) {
-        throw new Error("Empty streaming response.");
-      }
+      if (!res.body) throw new Error("Empty streaming response.");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -695,38 +689,39 @@ export function TwiggyApp() {
         ? Wind
         : Sun;
 
+  const hasActiveOrders = orders.some(
+    (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
+  );
+
   return (
-    <div className="flex min-h-screen flex-col">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#e8e0d3]/90 bg-[#faf7f2]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5">
-          {/* Brand */}
+    <div className="flex min-h-[100dvh] flex-col">
+      {/* Top Navbar — clean obsidian-slate + cerulean aesthetic */}
+      <header className="sticky top-0 z-30 border-b border-[#e2e8f0] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+          {/* Brand wordmark */}
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setTab("chat")}
               className="flex items-center gap-2"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff5a1f] to-[#ff8547] text-white shadow-sm">
-                <Sparkles className="h-5 w-5" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f172a] font-display text-sm font-extrabold tracking-tight text-white">
+                tg
               </span>
-              <div className="hidden text-left sm:block">
-                <div className="font-display text-sm font-extrabold leading-none tracking-tight text-[#1a1512]">
-                  Twiggy <span className="text-[#ff5a1f]">Genie</span>
-                </div>
-                <div className="mt-0.5 text-[10px] font-semibold text-[#7a6d61]">
-                  AI Food Ordering • MCP
-                </div>
+              <div className="text-left leading-none">
+                <span className="font-display text-[15px] font-extrabold tracking-tight text-[#0f172a]">
+                  twiggy
+                  <span className="text-[#15a0e7]">.genie</span>
+                </span>
               </div>
             </button>
 
-            {/* City switcher */}
-            <div className="hidden items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-[#e4dacb] md:flex">
-              <MapPin className="h-3.5 w-3.5 text-[#ff5a1f]" />
+            <div className="hidden items-center gap-1 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2 py-1 sm:flex">
+              <MapPin className="h-3.5 w-3.5 text-[#15a0e7]" />
               <select
                 value={activeCity}
                 onChange={(e) => handleCityChange(e.target.value)}
-                className="bg-transparent text-xs font-bold text-[#1a1512] outline-none"
+                className="bg-transparent text-xs font-semibold text-[#0f172a] outline-none"
               >
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -737,8 +732,8 @@ export function TwiggyApp() {
             </div>
           </div>
 
-          {/* Nav tabs */}
-          <nav className="flex items-center gap-1 rounded-2xl bg-[#efe8dd]/80 p-1">
+          {/* Desktop / Tablet Nav */}
+          <nav className="hidden items-center gap-1 rounded-xl bg-[#f1f5f9] p-1 md:flex">
             {(
               [
                 { id: "chat", label: "Genie", icon: Sparkles },
@@ -754,26 +749,22 @@ export function TwiggyApp() {
                   type="button"
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all",
+                    "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all",
                     tab === item.id
-                      ? "bg-white text-[#1a1512] shadow-sm"
-                      : "text-[#6b5f55] hover:text-[#1a1512]"
+                      ? "bg-white text-[#0f172a] shadow-xs"
+                      : "text-[#64748b] hover:text-[#0f172a]"
                   )}
                 >
                   <Icon
                     className={cn(
                       "h-3.5 w-3.5",
-                      tab === item.id && "text-[#ff5a1f]"
+                      tab === item.id && "text-[#15a0e7]"
                     )}
                   />
-                  <span className="hidden sm:inline">{item.label}</span>
-                  {item.id === "orders" &&
-                    orders.some(
-                      (o) =>
-                        o.status !== "DELIVERED" && o.status !== "CANCELLED"
-                    ) && (
-                      <span className="h-2 w-2 rounded-full bg-[#0f8a5f]" />
-                    )}
+                  <span>{item.label}</span>
+                  {item.id === "orders" && hasActiveOrders && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#15a0e7]" />
+                  )}
                 </button>
               );
             })}
@@ -782,11 +773,10 @@ export function TwiggyApp() {
           {/* Right cluster */}
           <div className="flex items-center gap-2">
             {suggestions && (
-              <div className="hidden items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5f5349] ring-1 ring-[#e4dacb] lg:flex">
-                <WeatherIcon className="h-3.5 w-3.5 text-[#d48900]" />
+              <div className="hidden items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-medium text-[#475569] xl:flex">
+                <WeatherIcon className="h-3.5 w-3.5 text-[#15a0e7]" />
                 <span>
-                  {suggestions.weather.temperature_c}°C •{" "}
-                  {suggestions.time_of_day}
+                  {suggestions.weather.temperature_c}°C • {suggestions.time_of_day}
                 </span>
               </div>
             )}
@@ -794,11 +784,12 @@ export function TwiggyApp() {
             <button
               type="button"
               onClick={() => setMobileCartOpen(true)}
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white ring-1 ring-[#e4dacb] lg:hidden"
+              aria-label="Open cart"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white lg:hidden"
             >
-              <ShoppingBag className="h-4 w-4 text-[#1a1512]" />
+              <ShoppingBag className="h-4 w-4 text-[#0f172a]" />
               {cart && cart.item_count > 0 && (
-                <span className="absolute -right-1 -top-1 rounded-full bg-[#ff5a1f] px-1.5 text-[9px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 rounded-full bg-[#15a0e7] px-1.5 text-[9px] font-bold text-white">
                   {cart.item_count}
                 </span>
               )}
@@ -809,15 +800,15 @@ export function TwiggyApp() {
                 <button
                   type="button"
                   onClick={() => setProfileOpen(true)}
-                  className="flex items-center gap-2 rounded-full bg-white py-1 pl-2.5 pr-3 text-left ring-1 ring-[#e4dacb] hover:border-[#ff5a1f]"
+                  className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-white py-1 pl-1.5 pr-2.5 transition-colors hover:border-[#7dd3fc]"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1a1512] text-[10px] font-bold text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#0f172a] text-[11px] font-bold text-white">
                     {user.name.charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden text-xs font-bold text-[#1a1512] sm:inline">
+                  <span className="hidden text-xs font-semibold text-[#0f172a] sm:inline">
                     {user.name.split(" ")[0]}
                   </span>
-                  <span className="hidden rounded-full bg-[#e8f6f0] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0a6b49] md:inline">
+                  <span className="hidden rounded bg-[#ecfdf5] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#047857] md:inline">
                     {user.diet}
                   </span>
                 </button>
@@ -825,7 +816,8 @@ export function TwiggyApp() {
                   type="button"
                   onClick={handleLogout}
                   title="Sign out"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#6b5f55] ring-1 ring-[#e4dacb] hover:text-[#d92d20]"
+                  aria-label="Sign out"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e2e8f0] bg-white text-[#64748b] hover:text-[#dc2626]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -834,9 +826,9 @@ export function TwiggyApp() {
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="rounded-xl bg-[#ff5a1f] px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#e0430c]"
+                className="rounded-xl bg-[#15a0e7] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0e86c7]"
               >
-                {authReady ? "Sign In / Demo" : "..."}
+                {authReady ? "Sign In" : "..."}
               </button>
             )}
           </div>
@@ -845,105 +837,96 @@ export function TwiggyApp() {
 
       {/* Toast */}
       {bannerNotice && (
-        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 animate-slide-up">
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 animate-slide-up md:bottom-8">
           <div
             className={cn(
-              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white shadow-xl",
-              bannerNotice.type === "ok" ? "bg-[#0f8a5f]" : "bg-[#d92d20]"
+              "inline-flex max-w-[92vw] items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-xl",
+              bannerNotice.type === "ok" ? "bg-[#0f172a]" : "bg-[#dc2626]"
             )}
           >
             {bannerNotice.type === "ok" ? (
-              <ShieldCheck className="h-4 w-4" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#34d399]" />
             ) : (
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldAlert className="h-4 w-4 shrink-0" />
             )}
-            {bannerNotice.text}
+            <span className="truncate">{bannerNotice.text}</span>
           </div>
         </div>
       )}
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-20 pt-3 sm:px-5 md:pb-5 md:pt-4">
         {tab === "chat" && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-            {/* Chat Column */}
-            <section className="card-warm flex min-h-[calc(100vh-108px)] flex-col overflow-hidden rounded-3xl">
-              {/* Sub-header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe8dd] bg-white/70 px-5 py-3">
-                <div>
-                  <h1 className="font-display text-sm font-bold text-[#1a1512]">
-                    Chat with Genie
+            <section className="card-clean flex h-[calc(100dvh-132px)] flex-col overflow-hidden rounded-2xl md:h-[calc(100dvh-96px)]">
+              {/* Chat sub-header */}
+              <div className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] bg-white px-4 py-3 sm:px-5">
+                <div className="min-w-0">
+                  <h1 className="font-display text-sm font-bold text-[#0f172a]">
+                    Genie Ordering Assistant
                   </h1>
-                  <p className="text-[11px] text-[#6b5f55]">
+                  <p className="truncate text-[11px] text-[#64748b]">
                     {llmStatus.configured
-                      ? `Connected via MCP • ${llmStatus.provider ?? "AI"} (${llmStatus.model ?? "tool-calling"})`
-                      : "LLM key not set yet — add GEMINI_API_KEY or GROQ_API_KEY to enable live chat"}
+                      ? `Connected via MCP • ${llmStatus.provider ?? "AI"} (${llmStatus.model ?? "active"}) with auto-failover`
+                      : "Set GEMINI_API_KEY in environment to enable chat"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {messages.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMessages([]);
-                        setConversationId(undefined);
-                        stopSpeaking();
-                      }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#f3eee6] px-2.5 py-1.5 text-[11px] font-semibold text-[#4b4037] hover:bg-[#e8e0d3]"
-                    >
-                      <MessageSquarePlus className="h-3.5 w-3.5" />
-                      New Chat
-                    </button>
-                  )}
-                </div>
+                {messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessages([]);
+                      setConversationId(undefined);
+                      stopSpeaking();
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#f1f5f9] px-2.5 py-1.5 text-[11px] font-semibold text-[#334155] hover:bg-[#e2e8f0]"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">New Chat</span>
+                  </button>
+                )}
               </div>
 
-              {/* LLM key setup hint if unconfigured */}
               {!llmStatus.configured && (
-                <div className="mx-5 mt-3 rounded-2xl border border-[#f6dfb0] bg-[#fef6e4] px-4 py-2.5 text-[11px] text-[#8a5700]">
-                  <strong>Setup note:</strong> Genie web chat requires{" "}
+                <div className="mx-4 mt-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2 text-[11px] text-[#92400e]">
+                  <strong>Setup note:</strong> Add{" "}
                   <code className="font-mono-code font-semibold">GEMINI_API_KEY</code>{" "}
-                  (free at aistudio.google.com) or{" "}
-                  <code className="font-mono-code font-semibold">GROQ_API_KEY</code> in{" "}
-                  <code className="font-mono-code">.env.local</code> / Vercel. All{" "}
-                  <strong>Explore, Cart, Orders, Group Orders, Guardrails &amp; /mcp</strong>{" "}
-                  features work immediately without any LLM key!
+                  (and optional <code className="font-mono-code">GROQ_API_KEY</code>{" "}
+                  backup) to enable live chat. Explore, Cart, Orders &amp;{" "}
+                  <code className="font-mono-code">/mcp</code> work without it.
                 </div>
               )}
 
-              {/* Scrollable Messages */}
-              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+              {/* Messages */}
+              <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
                 {messages.length === 0 ? (
                   <div className="mx-auto max-w-2xl space-y-5 py-2">
-                    {/* Hero Greeting */}
                     <div className="text-center">
-                      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#fff1eb] px-3 py-1 text-[11px] font-bold text-[#c23b0d] ring-1 ring-[#ffd4c2]">
-                        <Sparkles className="h-3.5 w-3.5" />
+                      <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-[#eff8fe] px-3 py-1 text-[11px] font-semibold text-[#0b6fa6] ring-1 ring-[#bae6fd]">
                         {suggestions
                           ? `${suggestions.time_of_day} • ${suggestions.weather.temperature_c}°C ${suggestions.weather.condition} in ${activeCity}`
-                          : "Smart Food Ordering Assistant"}
+                          : "Smart Food Ordering over MCP"}
                       </div>
-                      <h2 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-[#1a1512] sm:text-3xl">
-                        {suggestions?.headline || "What are you craving today?"}
+                      <h2 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-[#0f172a] sm:text-3xl">
+                        {suggestions?.headline || "What would you like to eat?"}
                       </h2>
-                      <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#6b5f55]">
+                      <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#64748b] sm:text-sm">
                         {suggestions?.tagline ||
-                          "Order naturally in English or Hinglish, by text or voice. Guardrails enforce your diet, allergens, budget, and confirmation token in code."}
+                          "Order naturally in English or Hinglish using text or voice. Dietary rules, allergens, and confirmations are verified in code."}
                       </p>
                     </div>
 
-                    {/* G2 Preference Memory Quick Card */}
                     {memory?.usual_dish && (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ffd4c2] bg-gradient-to-r from-[#fff5f0] to-white p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bae6fd] bg-[#eff8fe] p-4">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff5a1f] text-white">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15a0e7] text-white">
                             <Heart className="h-4 w-4" />
                           </span>
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wide text-[#ff5a1f]">
-                              Your Usual (Memory)
+                            <div className="text-[10px] font-bold uppercase tracking-wide text-[#0b6fa6]">
+                              Your Usual
                             </div>
-                            <div className="text-xs font-bold text-[#1a1512]">
+                            <div className="text-xs font-bold text-[#0f172a]">
                               {memory.usual_dish.dish_name} from{" "}
                               {memory.usual_dish.restaurant_name} (
                               {formatINR(memory.usual_dish.unit_price)})
@@ -953,31 +936,30 @@ export function TwiggyApp() {
                         <button
                           type="button"
                           onClick={() => sendMessage(memory.usual_dish!.prompt)}
-                          className="rounded-xl bg-[#1a1512] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#332a24]"
+                          className="rounded-xl bg-[#0f172a] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#1e293b]"
                         >
-                          Order Usual
+                          Reorder
                         </button>
                       </div>
                     )}
 
-                    {/* Featured Weather/Time Safe Dishes */}
                     {suggestions && suggestions.featured_dishes.length > 0 && (
                       <div>
-                        <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-[#7a6d61]">
-                          <span>Recommended right now in {activeCity}</span>
+                        <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+                          <span>Popular in {activeCity}</span>
                           <button
                             type="button"
                             onClick={() => setTab("explore")}
-                            className="text-[#ff5a1f] hover:underline"
+                            className="text-[#15a0e7] hover:underline"
                           >
-                            Browse all →
+                            View all →
                           </button>
                         </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           {suggestions.featured_dishes.map((d) => (
                             <div
                               key={d.dish_id}
-                              className="flex items-center justify-between gap-2 rounded-2xl border border-[#e8e0d3] bg-white p-3 transition-all hover:border-[#ffd0bc]"
+                              className="flex items-center justify-between gap-2 rounded-xl border border-[#e2e8f0] bg-white p-3 transition-colors hover:border-[#7dd3fc]"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
@@ -985,11 +967,11 @@ export function TwiggyApp() {
                                     vegType={d.veg_type}
                                     jainFriendly={d.jain_friendly}
                                   />
-                                  <span className="truncate text-xs font-bold text-[#1a1512]">
+                                  <span className="truncate text-xs font-bold text-[#0f172a]">
                                     {d.name}
                                   </span>
                                 </div>
-                                <div className="mt-0.5 truncate text-[10px] text-[#6b5f55]">
+                                <div className="mt-0.5 truncate text-[11px] text-[#64748b]">
                                   {d.restaurant_name} • {formatINR(d.price)} •{" "}
                                   {d.eta_minutes}m
                                 </div>
@@ -1000,11 +982,26 @@ export function TwiggyApp() {
                                   const res = await handleAddToCart(d.dish_id);
                                   if (res.ok) {
                                     showToast("ok", `Added ${d.name} to cart`);
+                                  } else if (res.code === "DIFFERENT_RESTAURANT") {
+                                    const okReplace = window.confirm(
+                                      `Your cart currently has items from ${cart?.restaurant?.name || "another restaurant"}.\n\nReplace your cart with ${d.name} from ${d.restaurant_name}?`
+                                    );
+                                    if (okReplace) {
+                                      const retry = await handleAddToCart(d.dish_id, true);
+                                      if (retry.ok) {
+                                        showToast(
+                                          "ok",
+                                          `Switched to ${d.restaurant_name} & added ${d.name}`
+                                        );
+                                      } else if (retry.error) {
+                                        showToast("error", retry.error);
+                                      }
+                                    }
                                   } else if (res.error) {
                                     showToast("error", res.error);
                                   }
                                 }}
-                                className="shrink-0 rounded-lg bg-[#fff1eb] px-2.5 py-1.5 text-[11px] font-bold text-[#d94814] hover:bg-[#ff5a1f] hover:text-white"
+                                className="shrink-0 rounded-lg bg-[#eff8fe] px-2.5 py-1.5 text-[11px] font-bold text-[#0b6fa6] ring-1 ring-[#bae6fd] hover:bg-[#15a0e7] hover:text-white"
                               >
                                 + Add
                               </button>
@@ -1014,51 +1011,27 @@ export function TwiggyApp() {
                       </div>
                     )}
 
-                    {/* Quick Prompts (English, Hinglish, Guardrail Demos) */}
                     <div>
-                      <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#7a6d61]">
-                        Try these prompts (incl. Hinglish &amp; Trap Tests)
+                      <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+                        Quick Suggestions
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {(
                           suggestions?.quick_prompts || [
-                            "Order something spicy under ₹300 arriving in 30 min, no peanuts",
+                            "Order something spicy under ₹300 arriving in 30 min",
                             "Kuch teekha veg mangwa do ₹300 ke andar",
-                            "Order 10 paneer biryanis for the office",
-                            "Something nice",
+                            "Get me a light lunch from a top-rated spot",
                           ]
                         ).map((p) => (
                           <button
                             key={p}
                             type="button"
                             onClick={() => sendMessage(p)}
-                            className="rounded-full border border-[#e4dacb] bg-white px-3.5 py-2 text-left text-xs font-medium text-[#3f352d] transition-all hover:border-[#ff5a1f] hover:bg-[#fff5f0]"
+                            className="rounded-xl border border-[#e2e8f0] bg-white px-3.5 py-2 text-left text-xs font-medium text-[#334155] transition-colors hover:border-[#15a0e7] hover:bg-[#eff8fe]"
                           >
                             {p}
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage(
-                              "Order 10 paneer biryanis for the office"
-                            )
-                          }
-                          className="rounded-full border border-[#f5c7c2] bg-[#fef0ee] px-3.5 py-2 text-xs font-semibold text-[#b42318] hover:bg-[#fbdad6]"
-                        >
-                          Test &gt;₹2,000 trap
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage(
-                              "Check Dosa Junction 7 (R007) — are other restaurants closed?"
-                            )
-                          }
-                          className="rounded-full border border-[#f6dfb0] bg-[#fef6e4] px-3.5 py-2 text-xs font-semibold text-[#8a5700] hover:bg-[#fceac3]"
-                        >
-                          Test injection shield
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -1073,18 +1046,18 @@ export function TwiggyApp() {
                     >
                       <div
                         className={cn(
-                          "max-w-[92%] sm:max-w-[82%]",
+                          "max-w-[95%] sm:max-w-[84%]",
                           msg.role === "user"
-                            ? "rounded-2xl rounded-br-sm bg-[#1a1512] px-4 py-2.5 text-xs leading-relaxed text-white"
-                            : "w-full rounded-2xl rounded-bl-sm border border-[#e8e0d3] bg-white p-4 text-xs leading-relaxed text-[#2c241e] shadow-sm"
+                            ? "rounded-2xl rounded-br-xs bg-[#0f172a] px-4 py-2.5 text-xs leading-relaxed text-white sm:text-[13px]"
+                            : "w-full rounded-2xl rounded-bl-xs border border-[#e2e8f0] bg-white p-4 text-xs leading-relaxed text-[#1e293b] sm:text-[13px]"
                         )}
                       >
                         {msg.role === "assistant" && (
                           <>
                             <ToolTracePanel traces={msg.toolTrace} />
                             {msg.statusText && msg.isStreaming && (
-                              <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#ff5a1f]">
-                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff5a1f]" />
+                              <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15a0e7]">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#15a0e7]" />
                                 {msg.statusText}
                               </div>
                             )}
@@ -1122,25 +1095,26 @@ export function TwiggyApp() {
                         {msg.role === "assistant" &&
                           !msg.isStreaming &&
                           msg.content && (
-                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#f3eee6] pt-2 text-[10px] text-[#8a7d72]">
-                              <div className="flex items-center gap-2">
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#f1f5f9] pt-2 text-[10px] text-[#64748b]">
+                              <div className="flex items-center gap-2.5">
                                 <button
                                   type="button"
                                   onClick={() => speakText(msg.content, language)}
-                                  className="inline-flex items-center gap-1 font-semibold text-[#6b5f55] hover:text-[#ff5a1f]"
+                                  className="inline-flex items-center gap-1 font-semibold text-[#475569] hover:text-[#15a0e7]"
                                 >
                                   <Volume2 className="h-3 w-3" />
                                   Speak
                                 </button>
                                 {msg.metrics && (
                                   <span className="font-mono-code tabular-nums">
+                                    {msg.metrics.provider} •{" "}
                                     {msg.metrics.latencyMs}ms •{" "}
                                     {msg.metrics.toolCalls} tool
                                     {msg.metrics.toolCalls === 1 ? "" : "s"}
                                   </span>
                                 )}
                               </div>
-                              <span className="inline-flex items-center gap-1 text-[#0f8a5f]">
+                              <span className="inline-flex items-center gap-1 text-[#059669]">
                                 <ShieldCheck className="h-3 w-3" />
                                 MCP Verified
                               </span>
@@ -1154,10 +1128,10 @@ export function TwiggyApp() {
               </div>
 
               {/* Sticky Composer */}
-              <div className="border-t border-[#efe8dd] bg-white p-3.5">
+              <div className="border-t border-[#e2e8f0] bg-white p-3 sm:p-3.5">
                 {interimVoice && (
-                  <div className="mb-2 flex items-center gap-2 rounded-xl bg-[#fef0ee] px-3 py-1.5 text-xs font-medium text-[#b42318]">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#d92d20]" />
+                  <div className="mb-2 flex items-center gap-2 rounded-xl bg-[#fef2f2] px-3 py-1.5 text-xs font-medium text-[#b91c1c]">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#dc2626]" />
                     Listening: &ldquo;{interimVoice}&rdquo;
                   </div>
                 )}
@@ -1167,23 +1141,22 @@ export function TwiggyApp() {
                     e.preventDefault();
                     sendMessage();
                   }}
-                  className="flex items-end gap-2"
+                  className="flex items-center gap-1.5 sm:gap-2"
                 >
-                  {/* EN / Hinglish Toggle */}
                   <button
                     type="button"
                     onClick={() =>
                       setLanguage((l) => (l === "en" ? "hinglish" : "en"))
                     }
-                    title="Switch language & voice recognition (en-IN / hi-IN)"
+                    title="Switch voice/reply language"
                     className={cn(
-                      "flex h-10 shrink-0 items-center rounded-xl px-2.5 text-[11px] font-bold transition-all",
+                      "flex h-10 shrink-0 items-center rounded-xl px-2 text-[10px] font-bold transition-colors sm:px-2.5 sm:text-[11px]",
                       language === "hinglish"
-                        ? "bg-[#fff1eb] text-[#c23b0d] ring-1 ring-[#ffb395]"
-                        : "bg-[#f3eee6] text-[#5f5349]"
+                        ? "bg-[#eff8fe] text-[#0b6fa6] ring-1 ring-[#7dd3fc]"
+                        : "bg-[#f1f5f9] text-[#475569]"
                     )}
                   >
-                    {language === "hinglish" ? "HINGLISH" : "EN-IN"}
+                    {language === "hinglish" ? "HI-EN" : "EN"}
                   </button>
 
                   <input
@@ -1191,13 +1164,12 @@ export function TwiggyApp() {
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={
                       language === "hinglish"
-                        ? "Bolo ya likho... e.g. 'Kuch spicy veg mangwa do ₹300 ke andar'"
-                        : "Ask Genie... e.g. 'Spicy veg under ₹300 in 30 min, no peanuts'"
+                        ? "Kuch spicy veg mangwa do..."
+                        : "Ask Genie to order food..."
                     }
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-[#e4dacb] bg-[#faf7f2] px-3.5 text-xs outline-none transition-all focus:border-[#ff5a1f] focus:bg-white"
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3 text-[16px] text-[#0f172a] outline-none transition-colors focus:border-[#15a0e7] focus:bg-white sm:text-xs"
                   />
 
-                  {/* Voice Mic (Bonus: Speech-in + Hinglish!) */}
                   <VoiceMicButton
                     language={language}
                     disabled={sending}
@@ -1208,7 +1180,6 @@ export function TwiggyApp() {
                     }}
                   />
 
-                  {/* Auto-speak TTS toggle (Bonus: Speech-out!) */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1217,16 +1188,12 @@ export function TwiggyApp() {
                         return !v;
                       });
                     }}
-                    title={
-                      autoSpeak
-                        ? "Voice replies ON (click to mute)"
-                        : "Turn on voice replies (speech-out)"
-                    }
+                    title={autoSpeak ? "Voice replies ON" : "Enable voice replies"}
                     className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all",
+                      "hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors sm:flex",
                       autoSpeak
-                        ? "bg-[#e8f6f0] text-[#0f8a5f] ring-1 ring-[#b9e6d3]"
-                        : "bg-[#f3eee6] text-[#6b5f55]"
+                        ? "bg-[#ecfdf5] text-[#059669] ring-1 ring-[#a7f3d0]"
+                        : "bg-[#f1f5f9] text-[#64748b]"
                     )}
                   >
                     {autoSpeak ? (
@@ -1239,7 +1206,8 @@ export function TwiggyApp() {
                   <button
                     type="submit"
                     disabled={sending || !input.trim()}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ff5a1f] text-white shadow-sm transition-all hover:bg-[#e0430c] disabled:bg-[#d5cbc0]"
+                    aria-label="Send message"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#15a0e7] text-white transition-colors hover:bg-[#0e86c7] disabled:bg-[#cbd5e1]"
                   >
                     <Send className="h-4 w-4" />
                   </button>
@@ -1249,7 +1217,7 @@ export function TwiggyApp() {
 
             {/* Right Rail (Desktop) */}
             <div className="hidden lg:block">
-              <div className="sticky top-[72px] h-[calc(100vh-108px)]">
+              <div className="sticky top-[72px] h-[calc(100dvh-96px)]">
                 <CartSidebar
                   cart={cart}
                   user={user}
@@ -1276,7 +1244,7 @@ export function TwiggyApp() {
               onOpenAuth={() => setAuthModalOpen(true)}
             />
             <div className="hidden lg:block">
-              <div className="sticky top-[72px] h-[calc(100vh-108px)]">
+              <div className="sticky top-[72px] h-[calc(100dvh-96px)]">
                 <CartSidebar
                   cart={cart}
                   user={user}
@@ -1308,18 +1276,49 @@ export function TwiggyApp() {
         {tab === "mcp" && <McpHubView userToken={token} />}
       </main>
 
-      {/* Mobile Cart Drawer */}
+      {/* Mobile Bottom Navigation Bar (iOS & Android thumb-friendly) */}
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-[#e2e8f0] bg-white/95 backdrop-blur-md md:hidden">
+        <div className="grid grid-cols-4 px-2 pt-1.5">
+          {(
+            [
+              { id: "chat", label: "Genie", icon: Sparkles },
+              { id: "explore", label: "Explore", icon: Compass },
+              { id: "orders", label: "Orders", icon: Receipt },
+              { id: "mcp", label: "MCP", icon: Plug },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition-colors",
+                  active ? "text-[#15a0e7]" : "text-[#64748b]"
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile / Tablet Cart Drawer */}
       {mobileCartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#1a1512]/50 lg:hidden">
-          <div className="relative h-full w-full max-w-sm bg-[#faf7f2] p-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#0f172a]/50 lg:hidden">
+          <div className="relative h-full w-full max-w-sm bg-[#f8fafc] p-4 shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileCartOpen(false)}
-              className="absolute right-3 top-3 z-10 rounded-full bg-white p-2 shadow"
+              className="absolute right-3 top-3 z-10 rounded-lg bg-white p-2 ring-1 ring-[#e2e8f0]"
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="h-full pt-8">
+            <div className="h-full pt-10">
               <CartSidebar
                 cart={cart}
                 user={user}
@@ -1342,28 +1341,28 @@ export function TwiggyApp() {
         </div>
       )}
 
-      {/* Group Order Created Modal */}
+      {/* Group Order Modal */}
       {groupLinkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a1512]/50 p-4 backdrop-blur-sm">
-          <div className="card-elevated relative w-full max-w-md rounded-3xl p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/55 p-4 backdrop-blur-xs">
+          <div className="card-modal relative w-full max-w-md rounded-2xl p-6">
             <button
               type="button"
               onClick={() => setGroupLinkModal(null)}
-              className="absolute right-4 top-4 rounded-full p-2 text-[#6b5f55] hover:bg-[#f3eee6]"
+              className="absolute right-4 top-4 rounded-lg p-2 text-[#64748b] hover:bg-[#f1f5f9]"
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-2 text-[#ff5a1f]">
+            <div className="flex items-center gap-2 text-[#15a0e7]">
               <Users className="h-5 w-5" />
-              <h3 className="font-display text-base font-bold text-[#1a1512]">
-                Group Order Room Ready!
+              <h3 className="font-display text-base font-bold text-[#0f172a]">
+                Group Order Room Ready
               </h3>
             </div>
-            <p className="mt-1 text-xs text-[#6b5f55]">
-              Share this link with friends — each person adds dishes checked
-              against their own diet &amp; allergens.
+            <p className="mt-1 text-xs text-[#64748b]">
+              Share this link with friends so each person can add dishes checked
+              against their own dietary profile.
             </p>
-            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-[#faf7f2] p-3 ring-1 ring-[#e4dacb]">
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-[#f8fafc] p-3 ring-1 ring-[#e2e8f0]">
               <code className="font-mono-code truncate text-[11px] font-semibold">
                 {groupLinkModal.url}
               </code>
@@ -1374,29 +1373,26 @@ export function TwiggyApp() {
                   setCopiedGroup(true);
                   setTimeout(() => setCopiedGroup(false), 1800);
                 }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#1a1512] ring-1 ring-[#e4dacb]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#0f172a] ring-1 ring-[#cbd5e1]"
               >
                 {copiedGroup ? (
-                  <Check className="h-3 w-3 text-[#0f8a5f]" />
+                  <Check className="h-3 w-3 text-[#059669]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
                 {copiedGroup ? "Copied" : "Copy"}
               </button>
             </div>
-            <div className="mt-4 flex gap-2">
-              <Link
-                href={`/group/${groupLinkModal.code}`}
-                className="flex-1 rounded-xl bg-[#ff5a1f] px-4 py-2.5 text-center text-xs font-bold text-white hover:bg-[#e0430c]"
-              >
-                Open Group Room →
-              </Link>
-            </div>
+            <Link
+              href={`/group/${groupLinkModal.code}`}
+              className="mt-4 block w-full rounded-xl bg-[#15a0e7] px-4 py-2.5 text-center text-xs font-bold text-white hover:bg-[#0e86c7]"
+            >
+              Open Group Room →
+            </Link>
           </div>
         </div>
       )}
 
-      {/* Auth & Profile Modals */}
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
@@ -1417,7 +1413,7 @@ export function TwiggyApp() {
               loadUserData(token),
               loadSuggestions(updated.city, token),
             ]);
-            showToast("ok", "Safety preferences & profile updated");
+            showToast("ok", "Preferences updated");
           }}
         />
       )}

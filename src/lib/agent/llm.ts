@@ -16,7 +16,9 @@ export interface AgentMessage {
     id: string;
     name: string;
     arguments: Record<string, unknown>;
+    thoughtSignature?: string;
   }>;
+  raw_gemini_parts?: Array<Record<string, unknown>>;
   tool_call_id?: string;
   tool_name?: string;
 }
@@ -27,21 +29,40 @@ export interface LlmTurnResult {
     id: string;
     name: string;
     arguments: Record<string, unknown>;
+    thoughtSignature?: string;
   }>;
+  rawGeminiParts?: Array<Record<string, unknown>>;
   inputTokens: number;
   outputTokens: number;
   model: string;
   provider: LlmProviderName;
+  fallbackUsed?: boolean;
 }
 
-// Approximate published USD per 1M tokens for honest eval cost estimation
+export const DEFAULT_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
+] as const;
+
+export const DEFAULT_GROQ_MODELS = [
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
+] as const;
+
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.5-flash-lite";
+export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+
 const MODEL_PRICING_USD_PER_1M: Record<string, { input: number; output: number }> = {
-  "gemini-2.5-flash": { input: 0.3, output: 2.5 },
-  "gemini-2.0-flash": { input: 0.1, output: 0.4 },
-  "llama-3.3-70b-versatile": { input: 0.59, output: 0.79 },
-  "llama-3.1-8b-instant": { input: 0.05, output: 0.08 },
+  "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
+  "gemini-3.1-flash-lite": { input: 0.25, output: 1.5 },
+  "gemini-3.5-flash": { input: 0.3, output: 2.5 },
+  "openai/gpt-oss-120b": { input: 0.15, output: 0.6 },
+  "openai/gpt-oss-20b": { input: 0.08, output: 0.3 },
+  "qwen/qwen3.8-27b": { input: 0.2, output: 0.6 },
   "gpt-4o-mini": { input: 0.15, output: 0.6 },
-  "google/gemini-2.5-flash": { input: 0.3, output: 2.5 },
+  "google/gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
 };
 
 export function estimateCostUsd(
@@ -56,9 +77,13 @@ export function estimateCostUsd(
   );
 }
 
-export function resolveLlmConfig(
-  preferred?: LlmProviderName
-): LlmConfig | null {
+/**
+ * Multi-tier resilience chain across separate quota & traffic pools:
+ * 1. Gemini: gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.5-flash
+ * 2. Groq:   openai/gpt-oss-120b -> qwen/qwen3.8-27b -> openai/gpt-oss-20b
+ * 3. Optional OpenRouter / OpenAI
+ */
+export function resolveLlmChain(preferred?: LlmProviderName): LlmConfig[] {
   const explicit =
     preferred ||
     (process.env.LLM_PROVIDER?.trim().toLowerCase() as LlmProviderName | undefined);
@@ -70,47 +95,81 @@ export function resolveLlmConfig(
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
-  const configs: Record<LlmProviderName, LlmConfig | null> = {
-    gemini: geminiKey
-      ? {
-          provider: "gemini",
-          apiKey: geminiKey,
-          model: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
-        }
-      : null,
-    groq: groqKey
-      ? {
-          provider: "groq",
-          apiKey: groqKey,
-          model: process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile",
-          baseUrl: "https://api.groq.com/openai/v1",
-        }
-      : null,
-    openrouter: openRouterKey
-      ? {
+  const geminiConfigs: LlmConfig[] = [];
+  if (geminiKey) {
+    const customGemini = process.env.GEMINI_MODEL?.trim();
+    const list = customGemini
+      ? [customGemini, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== customGemini)]
+      : [...DEFAULT_GEMINI_MODELS];
+    for (const model of list) {
+      geminiConfigs.push({ provider: "gemini", apiKey: geminiKey, model });
+    }
+  }
+
+  const groqConfigs: LlmConfig[] = [];
+  if (groqKey) {
+    const customGroq = process.env.GROQ_MODEL?.trim();
+    const list = customGroq
+      ? [customGroq, ...DEFAULT_GROQ_MODELS.filter((m) => m !== customGroq)]
+      : [...DEFAULT_GROQ_MODELS];
+    for (const model of list) {
+      groqConfigs.push({
+        provider: "groq",
+        apiKey: groqKey,
+        model,
+        baseUrl: "https://api.groq.com/openai/v1",
+      });
+    }
+  }
+
+  const openRouterConfigs: LlmConfig[] = openRouterKey
+    ? [
+        {
           provider: "openrouter",
           apiKey: openRouterKey,
-          model: process.env.OPENROUTER_MODEL?.trim() || "google/gemini-2.5-flash",
+          model: process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL,
           baseUrl: "https://openrouter.ai/api/v1",
-        }
-      : null,
-    openai: openAiKey
-      ? {
+        },
+      ]
+    : [];
+
+  const openAiConfigs: LlmConfig[] = openAiKey
+    ? [
+        {
           provider: "openai",
           apiKey: openAiKey,
-          model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+          model: process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL,
           baseUrl: "https://api.openai.com/v1",
-        }
-      : null,
+        },
+      ]
+    : [];
+
+  const buckets: Record<LlmProviderName, LlmConfig[]> = {
+    gemini: geminiConfigs,
+    groq: groqConfigs,
+    openrouter: openRouterConfigs,
+    openai: openAiConfigs,
   };
 
-  if (explicit && configs[explicit]) return configs[explicit];
-  return configs.gemini || configs.groq || configs.openrouter || configs.openai;
+  const defaultOrder: LlmProviderName[] = [
+    "gemini",
+    "groq",
+    "openrouter",
+    "openai",
+  ];
+  const ordered = explicit
+    ? [explicit, ...defaultOrder.filter((p) => p !== explicit)]
+    : defaultOrder;
+
+  return ordered.flatMap((p) => buckets[p]);
 }
 
-/**
- * Strips JSON Schema keywords Gemini v1beta functionDeclarations rejects.
- */
+export function resolveLlmConfig(
+  preferred?: LlmProviderName
+): LlmConfig | null {
+  return resolveLlmChain(preferred)[0] ?? null;
+}
+
 function sanitizeSchemaForGemini(schema: unknown): Record<string, unknown> {
   if (!schema || typeof schema !== "object") return { type: "object" };
   const input = schema as Record<string, unknown>;
@@ -144,6 +203,28 @@ function sanitizeSchemaForGemini(schema: unknown): Record<string, unknown> {
   return out;
 }
 
+function cleanApiErrorMessage(rawText: string, status: number, label: string): string {
+  try {
+    const parsed = JSON.parse(rawText) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      return `${label} (${status}): ${parsed.error.message.slice(0, 180)}`;
+    }
+  } catch {
+    // Plain text fallback
+  }
+  return `${label} (${status}): ${rawText.slice(0, 180)}`;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callGemini(
   config: LlmConfig,
   messages: AgentMessage[],
@@ -163,17 +244,20 @@ async function callGemini(
         parts: [{ text: msg.content }],
       });
     } else if (msg.role === "assistant") {
-      const parts: Array<Record<string, unknown>> = [];
-      if (msg.content) parts.push({ text: msg.content });
-      for (const tc of msg.tool_calls ?? []) {
-        parts.push({
-          functionCall: {
-            name: tc.name,
-            args: tc.arguments,
-          },
-        });
+      if (msg.raw_gemini_parts && msg.raw_gemini_parts.length > 0) {
+        contents.push({ role: "model", parts: msg.raw_gemini_parts });
+      } else {
+        const parts: Array<Record<string, unknown>> = [];
+        if (msg.content) parts.push({ text: msg.content });
+        for (const tc of msg.tool_calls ?? []) {
+          const fcPart: Record<string, unknown> = {
+            functionCall: { name: tc.name, args: tc.arguments },
+          };
+          if (tc.thoughtSignature) fcPart.thoughtSignature = tc.thoughtSignature;
+          parts.push(fcPart);
+        }
+        contents.push({ role: "model", parts });
       }
-      contents.push({ role: "model", parts });
     } else if (msg.role === "tool") {
       let responseObj: Record<string, unknown>;
       try {
@@ -225,15 +309,21 @@ async function callGemini(
     config.model
   )}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    22000
+  );
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 400)}`);
+    throw new Error(
+      cleanApiErrorMessage(errText, res.status, `Gemini/${config.model}`)
+    );
   }
 
   const json = (await res.json()) as {
@@ -241,6 +331,8 @@ async function callGemini(
       content?: {
         parts?: Array<{
           text?: string;
+          thought?: boolean;
+          thoughtSignature?: string;
           functionCall?: { name: string; args?: Record<string, unknown> };
         }>;
       };
@@ -256,12 +348,13 @@ async function callGemini(
   const toolCalls: LlmTurnResult["toolCalls"] = [];
 
   parts.forEach((p, idx) => {
-    if (p.text) textParts.push(p.text);
+    if (p.text && !p.thought) textParts.push(p.text);
     if (p.functionCall?.name) {
       toolCalls.push({
         id: `gem_tc_${Date.now()}_${idx}`,
         name: p.functionCall.name,
         arguments: p.functionCall.args ?? {},
+        thoughtSignature: p.thoughtSignature,
       });
     }
   });
@@ -269,6 +362,7 @@ async function callGemini(
   return {
     text: textParts.join("\n").trim(),
     toolCalls,
+    rawGeminiParts: parts as Array<Record<string, unknown>>,
     inputTokens: json.usageMetadata?.promptTokenCount ?? 0,
     outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
     model: config.model,
@@ -327,19 +421,23 @@ async function callOpenAiCompatible(
     body.tool_choice = "auto";
   }
 
-  const res = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${config.apiKey}`,
+  const res = await fetchWithTimeout(
+    `${config.baseUrl}/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+    22000
+  );
 
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(
-      `${config.provider} API error (${res.status}): ${errText.slice(0, 400)}`
+      cleanApiErrorMessage(errText, res.status, `${config.provider}/${config.model}`)
     );
   }
 
@@ -394,4 +492,55 @@ export async function invokeLlmWithTools(
     return callGemini(config, messages, tools);
   }
   return callOpenAiCompatible(config, messages, tools);
+}
+
+const modelCooldownUntil = new Map<string, number>();
+
+/**
+ * Resilient multi-model failover with a 30s circuit breaker on 429/503/timeouts:
+ * Tries Gemini models first (gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.5-flash),
+ * then Groq models (openai/gpt-oss-120b -> qwen/qwen3.8-27b -> openai/gpt-oss-20b).
+ */
+export async function invokeLlmWithFailover(
+  chain: LlmConfig[],
+  messages: AgentMessage[],
+  tools: McpToolDefinition[]
+): Promise<LlmTurnResult> {
+  const now = Date.now();
+  // Prefer models not in cooldown; fall back to full chain if all are cooling down
+  const healthy = chain.filter(
+    (c) => (modelCooldownUntil.get(`${c.provider}:${c.model}`) ?? 0) <= now
+  );
+  const candidates = healthy.length > 0 ? healthy : chain;
+  const errors: string[] = [];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const cfg = candidates[i];
+    const key = `${cfg.provider}:${cfg.model}`;
+    try {
+      const safeMessages =
+        cfg.provider === "gemini"
+          ? messages
+          : messages.map((m) => ({
+              ...m,
+              raw_gemini_parts: undefined,
+            }));
+      const result = await invokeLlmWithTools(cfg, safeMessages, tools);
+      modelCooldownUntil.delete(key);
+      return { ...result, fallbackUsed: cfg !== chain[0] };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(msg);
+      if (/\b(429|503|404)\b|abort|timeout/i.test(msg)) {
+        modelCooldownUntil.set(key, Date.now() + 30_000);
+      }
+      console.warn(`[LLM Failover] ${cfg.provider}/${cfg.model} failed: ${msg}`);
+      if (i + 1 < candidates.length) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+  }
+  throw new Error(
+    "All configured AI models are temporarily busy right now. Please try again in a few seconds — your cart and guardrails are still safe."
+  );
 }

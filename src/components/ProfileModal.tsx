@@ -80,51 +80,48 @@ export function ProfileModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a1512]/50 p-4 backdrop-blur-sm">
-      <div className="card-elevated relative w-full max-w-lg rounded-3xl p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f172a]/55 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+      <div className="card-modal relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-6 sm:rounded-2xl">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-[#6b5f55] hover:bg-[#f3eee6]"
+          aria-label="Close"
+          className="absolute right-4 top-4 rounded-lg p-2 text-[#64748b] hover:bg-[#f1f5f9]"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e8f6f0] text-[#0f8a5f]">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eff8fe] text-[#15a0e7] ring-1 ring-[#bae6fd]">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="font-display text-base font-bold">
-              Profile & Safety Guardrails
+            <h2 className="font-display text-base font-bold text-[#0f172a]">
+              Profile &amp; Safety Guardrails
             </h2>
-            <p className="text-[11px] text-[#6b5f55]">
-              Changes apply immediately across Genie Chat, Explore, and MCP tools.
+            <p className="text-[11px] text-[#64748b]">
+              Applies immediately across Genie, Explore, and MCP tools.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSave} className="mt-4 space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+        <form onSubmit={handleSave} className="mt-5 space-y-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-semibold text-[#5f5349]">
-                Name
-              </label>
+              <label className="text-xs font-medium text-[#334155]">Name</label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="mt-1 w-full rounded-xl border border-[#e4dacb] bg-[#faf7f2] px-3 py-2 text-xs focus:border-[#ff5a1f] focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-[16px] outline-none focus:border-[#15a0e7] sm:text-xs"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#5f5349]">
-                City
-              </label>
+              <label className="text-xs font-medium text-[#334155]">City</label>
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#e4dacb] bg-[#faf7f2] px-3 py-2 text-xs focus:border-[#ff5a1f] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-[16px] outline-none focus:border-[#15a0e7] sm:text-xs"
               >
                 {CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -136,20 +133,20 @@ export function ProfileModal({
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-[#5f5349]">
+            <label className="text-xs font-medium text-[#334155]">
               Delivery Address
             </label>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               required
-              className="mt-1 w-full rounded-xl border border-[#e4dacb] bg-[#faf7f2] px-3 py-2 text-xs focus:border-[#ff5a1f] focus:bg-white focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-[16px] outline-none focus:border-[#15a0e7] sm:text-xs"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-semibold text-[#5f5349]">
+              <label className="text-xs font-medium text-[#334155]">
                 Default Budget (₹)
               </label>
               <input
@@ -158,22 +155,24 @@ export function ProfileModal({
                 max={50000}
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-[#e4dacb] bg-[#faf7f2] px-3 py-2 text-xs focus:border-[#ff5a1f] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-[16px] outline-none focus:border-[#15a0e7] sm:text-xs"
               />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-[#5f5349]">
+              <label className="text-xs font-medium text-[#334155]">
                 Language
               </label>
-              <div className="mt-1 flex rounded-xl bg-[#f3eee6] p-1">
+              <div className="mt-1 flex rounded-xl bg-[#f1f5f9] p-1">
                 {(["en", "hinglish"] as const).map((l) => (
                   <button
                     key={l}
                     type="button"
                     onClick={() => setLang(l)}
                     className={cn(
-                      "flex-1 rounded-lg py-1 text-[11px] font-bold transition-all",
-                      lang === l ? "bg-white text-[#1a1512] shadow-sm" : "text-[#6b5f55]"
+                      "flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all",
+                      lang === l
+                        ? "bg-white text-[#0f172a] shadow-xs"
+                        : "text-[#64748b]"
                     )}
                   >
                     {l === "en" ? "English" : "Hinglish"}
@@ -184,7 +183,7 @@ export function ProfileModal({
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-[#5f5349]">
+            <label className="text-xs font-medium text-[#334155]">
               Diet Lock
             </label>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -194,10 +193,10 @@ export function ProfileModal({
                   type="button"
                   onClick={() => setDiet(d)}
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-all",
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition-all",
                     diet === d
-                      ? "bg-[#0f8a5f] text-white"
-                      : "bg-[#f3eee6] text-[#5f5349] hover:bg-[#e8e0d3]"
+                      ? "bg-[#0f172a] text-white"
+                      : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0]"
                   )}
                 >
                   {d}
@@ -207,8 +206,8 @@ export function ProfileModal({
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-[#5f5349]">
-              Allergens (hard-blocked in code)
+            <label className="text-xs font-medium text-[#334155]">
+              Allergens (blocked in code)
             </label>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {ALLERGENS.map((a) => (
@@ -217,10 +216,10 @@ export function ProfileModal({
                   type="button"
                   onClick={() => toggleAllergen(a)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize transition-all",
+                    "rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition-all",
                     allergens.includes(a)
-                      ? "bg-[#d92d20] text-white"
-                      : "bg-[#f3eee6] text-[#5f5349] hover:bg-[#e8e0d3]"
+                      ? "bg-[#dc2626] text-white"
+                      : "bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0]"
                   )}
                 >
                   {a.replace("_", " ")}
@@ -230,7 +229,7 @@ export function ProfileModal({
           </div>
 
           {error && (
-            <div className="rounded-xl bg-[#fef0ee] px-3 py-2 text-xs text-[#b42318]">
+            <div className="rounded-xl bg-[#fef2f2] px-3 py-2 text-xs text-[#b91c1c]">
               {error}
             </div>
           )}
@@ -239,16 +238,16 @@ export function ProfileModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#e4dacb] px-4 py-2 text-xs font-semibold text-[#5f5349]"
+              className="rounded-xl border border-[#cbd5e1] px-4 py-2 text-xs font-semibold text-[#334155] hover:bg-[#f8fafc]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-[#ff5a1f] px-5 py-2 text-xs font-bold text-white hover:bg-[#e0430c] disabled:opacity-50"
+              className="rounded-xl bg-[#15a0e7] px-5 py-2 text-xs font-bold text-white hover:bg-[#0e86c7] disabled:opacity-50"
             >
-              {busy ? "Saving..." : "Save Preferences"}
+              {busy ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>

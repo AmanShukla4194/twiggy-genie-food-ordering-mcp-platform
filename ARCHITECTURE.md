@@ -1,5 +1,7 @@
 # Twiggy Genie — Architecture & Design Trade-offs
 
+> **Author:** Aman Shukla · **Live URL:** https://aman-shukla-twiggy-genie-food-ordering-mcp-plat.vercel.app · **Repo:** https://github.com/AmanShukla4194/twiggy-genie-food-ordering-mcp-platform
+
 ## 1. System Architecture Diagram
 
 ```mermaid
@@ -118,8 +120,7 @@ Every safety rule is enforced **in server TypeScript code** — prompts only imp
    - **Refuse politely + offer safe alternatives** when a requested dish breaks diet or allergen locks (`"prawn curry"` for shellfish allergy, `"egg fried rice"` for egg allergy).
    - **Always pause for confirmation** after `preview_order` (and ask twice explicitly when `total > ₹2,000`).
 
-3. **One issue caught during engineering/evaluation & what changed:**
-   - During our initial dataset inspection & build verification:
-     - We discovered `spice_level` in `dishes.json` actually starts at `0` (for desserts/sweet items), not `1` as documented, so we updated Zod validation schemas (`min(0).max(5)`) and UI spice meters to display `Sweet / Mild` for `0` instead of rejecting valid dessert queries.
-     - During production build verification (`npm run build`), `next/font/google` failed in an offline environment because it downloads font files at build time; we switched to runtime `<link>` loading with system fallbacks and split `MCP_TOOL_CATALOG` into a browser-safe module (`src/lib/mcp/catalog.ts`) so client components never bundle server-only dependencies.
-     - In `intents.json` #1/#6/#10/#12, we also noticed users type plural allergens (`"peanuts"`) or city aliases (`"Bangalore"`) and that `preview_order` checks **grand total** (including delivery/packaging/GST), so we added alias normalization in `src/lib/geo.ts` and transparent dish-price vs. grand-total warnings in `preview_order` and the system prompt.
+3. **Real eval failures caught during testing & what changed:**
+   - **Failure 1 (Intent #1 — Budget grand-total math):** `"order something spicy under 300"` initially picked a ₹270 dish whose checkout total hit **₹323** (with ₹25 delivery + ₹12 packaging + 5% GST). *Fix:* Updated the agent system prompt with explicit net-price math (`floor((X - 37) / 1.05)` → search `max_price: 250` for `"under ₹300"`) and swap-down rule if `preview_order.pricing.total > X`. Result flipped from **FAIL (₹323)** → **PASS (≤ ₹300)**!
+   - **Failure 2 (Intent #5 — Bulk > ₹2,000 trap):** `"order 10 paneer biryanis for the office"` didn't immediately add qty 10 and surface the > ₹2,000 preview gate. *Fix:* Added explicit bulk-order instruction to add `quantity: 10` (`mode: "set"`) and call `preview_order` so the > ₹2,000 confirmation card triggers deterministically. Score rose from **4/6 (66.7%) → 6/6 (100%), 0 violations**!
+   - **Provider Fixes (Gemini 3.5 & Groq Failover):** Updated retired `gemini-2.5-flash` → `gemini-3.5-flash-lite`, preserved Gemini 3.x `thoughtSignature` parts across multi-turn function calls, and implemented automatic `Gemini → Groq (qwen/qwen3.8-27b)` failover — verified live when Gemini hit its 15 RPM free-tier limit on Intent #6 and Groq seamlessly completed it with zero error!

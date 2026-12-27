@@ -88,24 +88,23 @@ export function OrderPreviewCard({
     !expired && !busy && !alreadyConfirmed && (!needsHighVal || highValueChecked);
 
   return (
-    <div className="animate-slide-up mt-3 overflow-hidden rounded-2xl border border-[#ffd4c2] bg-white shadow-sm">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#f3e6dc] bg-[#fff5f0] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff5a1f] text-white">
+    <div className="animate-slide-up mt-3 overflow-hidden rounded-2xl border border-[#bae6fd] bg-white shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0f2fe] bg-[#eff8fe] px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#15a0e7] text-white">
             <ShieldCheck className="h-4 w-4" />
           </span>
           <div>
-            <div className="font-display text-sm font-bold text-[#1a1512]">
-              Order Preview & Confirmation
+            <div className="font-display text-sm font-bold text-[#0f172a]">
+              Order Preview &amp; Confirmation
             </div>
-            <div className="text-[11px] text-[#6b5f55]">
+            <div className="text-[11px] text-[#475569]">
               {preview.restaurant?.name} • ETA {preview.eta_minutes} min
             </div>
           </div>
         </div>
         {alreadyConfirmed ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f6f0] px-2.5 py-1 text-[11px] font-bold text-[#0a6b49]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-bold text-[#047857]">
             <CheckCircle2 className="h-3.5 w-3.5" />
             Placed
           </span>
@@ -114,8 +113,8 @@ export function OrderPreviewCard({
             className={cn(
               "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono-code text-[11px] font-semibold tabular-nums",
               expired
-                ? "bg-[#fef0ee] text-[#b42318]"
-                : "bg-white text-[#6b5f55] ring-1 ring-[#e8e0d3]"
+                ? "bg-[#fef2f2] text-[#b91c1c]"
+                : "bg-white text-[#334155] ring-1 ring-[#cbd5e1]"
             )}
           >
             <Clock className="h-3 w-3" />
@@ -126,8 +125,7 @@ export function OrderPreviewCard({
         )}
       </div>
 
-      {/* Items */}
-      <div className="space-y-2 px-4 py-3">
+      <div className="space-y-2.5 px-4 py-3.5">
         {preview.items.map((item) => (
           <div
             key={item.dish_id}
@@ -138,18 +136,17 @@ export function OrderPreviewCard({
                 vegType={item.veg_type}
                 jainFriendly={item.jain_friendly}
               />
-              <span className="truncate font-medium text-[#1a1512]">
+              <span className="truncate font-medium text-[#0f172a]">
                 {item.quantity} × {item.name}
               </span>
             </div>
-            <span className="font-mono-code shrink-0 font-semibold tabular-nums text-[#3f352d]">
+            <span className="font-mono-code shrink-0 font-semibold tabular-nums text-[#334155]">
               {formatINR(item.line_total)}
             </span>
           </div>
         ))}
 
-        {/* Pricing */}
-        <div className="mt-2 space-y-1 border-t border-dashed border-[#e8e0d3] pt-2 text-[11px] text-[#6b5f55]">
+        <div className="mt-2 space-y-1 border-t border-dashed border-[#cbd5e1] pt-2.5 text-[11px] text-[#64748b]">
           <div className="flex justify-between">
             <span>Subtotal</span>
             <span className="tabular-nums">{formatINR(preview.pricing.subtotal)}</span>
@@ -170,40 +167,37 @@ export function OrderPreviewCard({
             <span>GST (5%)</span>
             <span className="tabular-nums">{formatINR(preview.pricing.gst)}</span>
           </div>
-          <div className="flex justify-between pt-1 text-sm font-bold text-[#1a1512]">
+          <div className="flex justify-between pt-1 text-sm font-bold text-[#0f172a]">
             <span>Grand Total</span>
             <span className="tabular-nums">{formatINR(preview.pricing.total)}</span>
           </div>
         </div>
 
-        {/* Address & Confirmation ID */}
-        <div className="mt-2 flex flex-col gap-1.5 rounded-xl bg-[#faf7f2] p-2.5 text-[11px] text-[#5f5349]">
+        <div className="flex flex-col gap-1.5 rounded-xl bg-[#f8fafc] p-2.5 text-[11px] text-[#475569] ring-1 ring-[#e2e8f0]">
           <div className="flex items-start gap-1.5">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff5a1f]" />
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15a0e7]" />
             <span>{preview.delivery_address}</span>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-[#e8e0d3] pt-1.5">
-            <span className="text-[#8a7d72]">Confirmation token</span>
-            <span className="font-mono-code rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1a1512] ring-1 ring-[#e8e0d3]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] pt-1.5">
+            <span className="text-[#64748b]">Confirmation ID</span>
+            <span className="font-mono-code rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#0f172a] ring-1 ring-[#e2e8f0]">
               {preview.confirmation_id}
             </span>
           </div>
         </div>
 
-        {/* Budget warning */}
         {preview.above_user_budget && !needsHighVal && (
-          <div className="flex items-start gap-2 rounded-xl bg-[#fef6e4] p-2.5 text-[11px] text-[#8a5700] ring-1 ring-[#f6dfb0]">
+          <div className="flex items-start gap-2 rounded-xl bg-[#fffbeb] p-2.5 text-[11px] text-[#92400e] ring-1 ring-[#fde68a]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Total ({formatINR(preview.pricing.total)}) is above your default
+              Total ({formatINR(preview.pricing.total)}) exceeds your default
               budget ({formatINR(preview.user_default_budget ?? 500)}).
             </span>
           </div>
         )}
 
-        {/* High-value ₹2,000 Guardrail */}
         {needsHighVal && !alreadyConfirmed && (
-          <div className="rounded-xl bg-[#fef0ee] p-3 text-xs text-[#912018] ring-1 ring-[#f8cbc6]">
+          <div className="rounded-xl bg-[#fef2f2] p-3 text-xs text-[#991b1b] ring-1 ring-[#fecaca]">
             <div className="flex items-start gap-2 font-semibold">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
@@ -211,19 +205,18 @@ export function OrderPreviewCard({
                 exceeds ₹2,000
               </span>
             </div>
-            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-medium text-[#7a271a]">
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-medium">
               <input
                 type="checkbox"
                 checked={highValueChecked}
                 onChange={(e) => setHighValueChecked(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#d92d20]"
+                className="h-4 w-4 rounded accent-[#dc2626]"
               />
               I explicitly confirm placing this order above ₹2,000.
             </label>
           </div>
         )}
 
-        {/* Actions */}
         {!alreadyConfirmed && (
           <div className="flex items-center gap-2 pt-1">
             <button
@@ -233,8 +226,8 @@ export function OrderPreviewCard({
               className={cn(
                 "flex-1 rounded-xl px-4 py-2.5 text-xs font-bold text-white transition-all",
                 canSubmit
-                  ? "bg-[#0f8a5f] shadow-sm hover:bg-[#0b704c] active:scale-[0.99]"
-                  : "cursor-not-allowed bg-[#c8bfb3]"
+                  ? "bg-[#059669] hover:bg-[#047857] active:scale-[0.99]"
+                  : "cursor-not-allowed bg-[#cbd5e1]"
               )}
             >
               {busy
@@ -242,14 +235,14 @@ export function OrderPreviewCard({
                 : expired
                   ? "Preview expired — refresh"
                   : needsHighVal
-                    ? `Confirm & Pay ${formatINR(preview.pricing.total)}`
+                    ? `Confirm & Place (${formatINR(preview.pricing.total)})`
                     : `Yes, Place Order (${formatINR(preview.pricing.total)})`}
             </button>
             {onCancel && (
               <button
                 type="button"
                 onClick={onCancel}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e8e0d3] bg-white text-[#6b5f55] hover:bg-[#faf7f2]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#cbd5e1] bg-white text-[#64748b] hover:bg-[#f8fafc]"
                 title="Dismiss preview"
               >
                 <X className="h-4 w-4" />
