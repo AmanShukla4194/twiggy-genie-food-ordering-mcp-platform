@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Local database & scratch
+.data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Archives (dataset files are already extracted in twiggy_genie_v1/)
+*.zip
+
+# Environment secrets — NEVER commit!
+.env
+.env.local
+.env*.local
+.env.production
+
+# Logs & misc
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+*.tsbuildinfo
+
+# Eval temp outputs (keep latest.json if intentionally tracked)
+evals/results/tmp-*

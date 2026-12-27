@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+:root {
+  --font-inter: "Inter";
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-jetbrains: "JetBrains Mono";
+  --bg-canvas: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3eee6;
+  --border-warm: #e8e0d3;
+  --ink: #1a1512;
+  --ink-muted: #6b5f55;
+  --saffron: #ff5a1f;
+  --saffron-hover: #e0430c;
+  --saffron-soft: #fff1eb;
+  --emerald: #0f8a5f;
+  --emerald-soft: #e8f6f0;
+  --turmeric: #d48900;
+  --turmeric-soft: #fef6e4;
+  --crimson: #d92d20;
+  --crimson-soft: #fef0ee;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--bg-canvas);
+    color: var(--ink);
+    font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+  }
+
+  .font-mono-code {
+    font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+/* Soft radial gourmet canvas glow */
+.twiggy-canvas-bg {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(at 8% 4%, rgba(255, 90, 31, 0.08) 0px, transparent 42%),
+    radial-gradient(at 92% 0%, rgba(15, 138, 95, 0.07) 0px, transparent 40%),
+    radial-gradient(at 50% 100%, rgba(212, 137, 0, 0.05) 0px, transparent 46%);
+}
+
+/* Warm card shadow */
+.card-warm {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-warm);
+  box-shadow:
+    0 1px 2px rgba(26, 21, 18, 0.04),
+    0 6px 20px -10px rgba(26, 21, 18, 0.08);
+}
+
+.card-elevated {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-warm);
+  box-shadow:
+    0 2px 6px rgba(26, 21, 18, 0.05),
+    0 16px 36px -14px rgba(26, 21, 18, 0.14);
+}
+
+/* Voice pulse animation */
+@keyframes voice-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.animate-voice-ring {
+  animation: voice-ring 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+@keyframes eq-bar {
+  0%,
+  100% {
+    height: 6px;
+  }
+  50% {
+    height: 18px;
+  }
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.7s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.7s ease-in-out 0.18s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.7s ease-in-out 0.36s infinite;
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.25s ease-out forwards;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8cebf;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bfb2a0;
+}
+
+/* Minimal tabular numbers for prices & ETAs */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
